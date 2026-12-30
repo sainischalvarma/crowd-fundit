@@ -1,0 +1,17 @@
+.inbox-bell{position:relative}
+.inbox-bell span{position:absolute;right:-3px;top:-2px;background:#00654e;color:white;font-size:10px;line-height:17px;min-width:17px;text-align:center;border-radius:20px;padding:0 4px}
+.inbox{font-size:14px;overflow-wrap:anywhere}
+.inbox-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:16px 0}
+.inbox-tools:first-child{margin-top:0}
+.inbox h2{margin-right:auto;font-weight:750;font-size:22px;letter-spacing:-.035em}
+.inbox h3{margin:20px 0 10px;font-weight:700}
+.inbox button,.inbox select{display:inline-flex;align-items:center;gap:6px;border-radius:10px;padding:9px 12px;border:1px solid hsl(var(--border));background:var(--paper);color:var(--green);font-weight:600}
+.inbox button[aria-pressed=true]{background:#103f37;color:white}
+.inbox button:disabled{opacity:.55}
+.inbox article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 15px;align-items:center;border-top:1px solid hsl(var(--border));padding:17px}
+.inbox article[data-unread=true]{background:var(--soft);border-left:4px solid var(--green)}
+.inbox article small{grid-column:1/-1;color:var(--dim)}
+.inbox article a{display:grid;gap:4px}
+.inbox article a:hover strong{text-decoration:underline}
+@media(max-width:600px){.inbox article{grid-template-columns:minmax(0,1fr);padding:14px}.inbox article button{justify-self:start}.inbox-tools{gap:6px}.inbox button,.inbox select{font-size:12px;padding:8px}}
+@media(max-width:405px){.mast-actions:has(.inbox-bell) .portrait{display:none}}

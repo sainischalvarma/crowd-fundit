@@ -1,6 +1,9 @@
+import { EvidenceFields } from '../components/CampaignEvidence';
+import { uploadEvidence, validateEvidence } from '../services/evidence';
+import './creation.css';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Upload, X, Plus, Eye, Save } from 'lucide-react';
+import { ArrowLeft, Check, ArrowRight, Upload, X, Plus, Eye, Save } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useCampaigns } from '../contexts/CampaignContext';
 
@@ -29,6 +32,7 @@ interface FormData {
 
 const CreateCampaign: React.FC = () => {
   const navigate = useNavigate();
+  const evidence = React.useRef<HTMLFormElement>(null);
   const { user } = useAuth();
   const { addCampaign } = useCampaigns();
   const [currentStep, setCurrentStep] = useState(1);
@@ -47,21 +51,76 @@ const CreateCampaign: React.FC = () => {
     rewards: []
   });
 
+  const draftKey = 'campaign-draft-' + user?.id;
+  const [draftNotice, setDraftNotice] = useState('');
+  const [hasDraft, setHasDraft] = useState(() => {
+    try { return !!localStorage.getItem(draftKey); } catch { return false; }
+  });
+  function saveDraft() {
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({...formData, images:[]}));
+      setHasDraft(true);
+      setDraftNotice('Draft saved on this device. Reattach photos when you resume.');
+    } catch { setDraftNotice('Browser storage unavailable. Your draft was not saved.'); }
+  }
+  function resumeDraft() {
+    try {
+      const draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
+      if (!draft || !Array.isArray(draft.rewards) || !Array.isArray(draft.tags)) throw new Error();
+      setFormData({...draft, images:[]});
+      changeStep(1);
+      setDraftNotice('Draft loaded. Reattach your photos before submitting.');
+    } catch { setDraftNotice('Could not load the saved draft.'); }
+  }
+
   const steps = [
-    { number: 1, title: 'Basic Info', description: 'Campaign details' },
-    { number: 2, title: 'Content', description: 'Media & description' },
-    { number: 3, title: 'Rewards', description: 'Backer incentives' },
-    { number: 4, title: 'Review', description: 'Final check' }
+    { number: 1, title: 'Basics', description: 'Set your goal' },
+    { number: 2, title: 'Story', description: 'Add photos and details' },
+    { number: 3, title: 'Rewards', description: 'Optional thank-you gifts' },
+    { number: 4, title: 'Review', description: 'Check and submit' }
   ];
 
   const categories = [
-    'Technology', 'Arts', 'Film', 'Music', 'Games', 'Publishing',
+    'Education', 'Health', 'Environment', 'Community', 'Technology', 'Arts', 'Film', 'Music', 'Games', 'Publishing',
     'Food', 'Crafts', 'Fashion', 'Theater', 'Comics', 'Dance',
     'Photography', 'Journalism', 'Design', 'Architecture'
   ];
 
-  const nextStep = () => setCurrentStep(prev => Math.min(prev + 1, 4));
-  const prevStep = () => setCurrentStep(prev => Math.max(prev - 1, 1));
+  const [problem, setProblem] = useState('');
+  const report = (message: string) => {
+    setProblem(message);
+    requestAnimationFrame(()=>document.getElementById('campaign-error')?.focus());
+  };
+  function changeStep(step: number) {
+    setProblem('');
+    setCurrentStep(step);
+    requestAnimationFrame(()=>document.getElementById('step-title')?.focus({preventScroll:true}));
+    window.scrollTo(0,0);
+  }
+  const nextStep = () => {
+    const {title,shortDescription,fullDescription,category,endDate,goalAmount,images,rewards}=formData;
+    const validAmount=(value:string)=>Number.isSafeInteger(Number(value)) && Number(value)>0;
+    if (currentStep===1) {
+      if (!title.trim() || title.length>160) return report('Enter a title of up to 160 characters.');
+      if (!shortDescription.trim()) return report('Add a short description.');
+      if (!category) return report('Choose a campaign category.');
+      if (!validAmount(goalAmount)) return report('Enter a positive goal in whole rupees.');
+      if (!(new Date(endDate)>new Date())) return report('Choose a future date for the campaign deadline.');
+    }
+    if (currentStep===2) {
+      if (!fullDescription.trim() || fullDescription.length>20000) return report('Describe your campaign in up to 20,000 characters.');
+      if (images.reduce((sum,file)=>sum+file.size,0)>2*1024*1024 ||
+          images.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type))) {
+        return report('Use JPEG, PNG or WebP images up to 2 MB in total.');
+      }
+    }
+    if (currentStep===3 && rewards.some(r=>!r.title.trim() || !r.description.trim() ||
+      !validAmount(r.amount) || !r.estimatedDelivery || (r.limitedQuantity && !validAmount(r.quantity)))) {
+      return report('Complete each reward, including its amount and delivery date, or remove unused rewards.');
+    }
+    changeStep(Math.min(currentStep+1,4));
+  };
+  const prevStep = () => changeStep(Math.max(currentStep-1,1));
 
   const updateFormData = (field: keyof FormData, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -113,7 +172,28 @@ const CreateCampaign: React.FC = () => {
     updateFormData('rewards', formData.rewards.filter(reward => reward.id !== id));
   };
 
+  const readImage = (file: File) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
   const handleSubmit = async () => {
+    if(isSubmitting || !evidence.current?.reportValidity()) return;
+    const files = new FormData(evidence.current);
+    const invalid = validateEvidence(files);
+    if(invalid) return report(invalid);
+    if (formData.images.reduce((sum, image) => sum + image.size, 0) > 2 * 1024 * 1024 ||
+        formData.images.some(image => !['image/jpeg', 'image/png', 'image/webp'].includes(image.type))) {
+      report('Choose JPEG, PNG or WebP images up to 2 MB in total.');
+      return;
+    }
+    if (!Number.isSafeInteger(Number(formData.goalAmount)) || Number(formData.goalAmount) <= 0 ||
+        !(new Date(formData.endDate) > new Date())) {
+      report('Enter a positive whole-rupee goal and a future deadline.');
+      return;
+    }
     setIsSubmitting(true);
     try {
       // Convert form data to proper types for campaign creation
@@ -122,14 +202,14 @@ const CreateCampaign: React.FC = () => {
         shortDescription: formData.shortDescription,
         fullDescription: formData.fullDescription,
         category: formData.category,
-        goalAmount: parseInt(formData.goalAmount) || 0,
+        goalAmount: Number(formData.goalAmount),
         endDate: formData.endDate,
-        images: formData.images.length > 0 ? formData.images.map(file => URL.createObjectURL(file)) : ['https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=500&h=300&fit=crop'],
+        images: formData.images.length > 0 ? await Promise.all(formData.images.map(readImage)) : ['https://images.unsplash.com/photo-1518709268805-4e9042af2176?w=500&h=300&fit=crop'],
         tags: formData.tags,
         rewards: formData.rewards.map(reward => ({
           ...reward,
-          amount: parseInt(reward.amount) || 0,
-          quantity: reward.limitedQuantity ? parseInt(reward.quantity) || 0 : undefined,
+          amount: Number(reward.amount) || 0,
+          quantity: reward.limitedQuantity ? Number(reward.quantity) || 0 : undefined,
           claimedCount: 0
         })),
         creatorId: user?.id || Date.now().toString(),
@@ -137,15 +217,19 @@ const CreateCampaign: React.FC = () => {
         status: 'active' as const
       };
       
-      // Add campaign to context immediately - no API delay
-      const campaignId = addCampaign(campaignData);
-      console.log('✅ Campaign created with ID:', campaignId);
+      const campaignId = await addCampaign(campaignData);
+      try {
+        await uploadEvidence(campaignId,files);
+      } catch(error) {
+        navigate('/creator-dashboard?tab=campaigns',{state:{evidenceError:(error as Error).message}});
+        return;
+      }
       
-      alert('✅ Campaign created successfully!');
-      navigate('/explore');
+      try { localStorage.removeItem(draftKey); } catch { /* Submission already succeeded. */ }
+      navigate('/creator-dashboard?tab=campaigns', { state: { submitted: true } });
     } catch (error) {
       console.error('Error creating campaign:', error);
-      alert('❌ Error creating campaign. Please try again.');
+      report('Could not submit the campaign. Review the details and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -162,7 +246,7 @@ const CreateCampaign: React.FC = () => {
               </label>
               <input
                 type="text"
-                value={formData.title}
+                aria-label="Campaign title" value={formData.title}
                 onChange={(e) => updateFormData('title', e.target.value)}
                 className="w-full px-4 py-3 border rounded-lg bg-background text-foreground border-input focus:border-primary focus:ring-2 focus:ring-primary/20"
                 placeholder="Give your campaign a compelling title"
@@ -175,7 +259,7 @@ const CreateCampaign: React.FC = () => {
                 Short Description *
               </label>
               <textarea
-                value={formData.shortDescription}
+                aria-label="Short description" value={formData.shortDescription}
                 onChange={(e) => updateFormData('shortDescription', e.target.value)}
                 className="w-full px-4 py-3 border rounded-lg bg-background text-foreground border-input focus:border-primary focus:ring-2 focus:ring-primary/20"
                 rows={3}
@@ -205,7 +289,7 @@ const CreateCampaign: React.FC = () => {
 
               <div>
                 <label className="block text-sm font-medium text-foreground mb-2">
-                  Funding Goal ($) *
+                  Funding Goal (₹) *
                 </label>
                 <input
                   type="number"
@@ -245,11 +329,11 @@ const CreateCampaign: React.FC = () => {
               </label>
               <div className="border-2 border-dashed border-input rounded-lg p-6 text-center">
                 <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-muted-foreground mb-2">Upload campaign images</p>
+                <p className="text-muted-foreground mb-2">Upload JPEG, PNG or WebP images (2 MB total)</p>
                 <input
                   type="file"
                   multiple
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   onChange={handleImageUpload}
                   className="hidden"
                   id="image-upload"
@@ -291,7 +375,7 @@ const CreateCampaign: React.FC = () => {
                 Full Description *
               </label>
               <textarea
-                value={formData.fullDescription}
+                aria-label="Campaign story" value={formData.fullDescription}
                 onChange={(e) => updateFormData('fullDescription', e.target.value)}
                 className="w-full px-4 py-3 border rounded-lg bg-background text-foreground border-input focus:border-primary focus:ring-2 focus:ring-primary/20"
                 rows={8}
@@ -399,7 +483,7 @@ const CreateCampaign: React.FC = () => {
                         
                         <div>
                           <label className="block text-sm font-medium text-foreground mb-1">
-                            Minimum Amount ($)
+                            Minimum Amount (₹)
                           </label>
                           <input
                             type="number"
@@ -485,7 +569,7 @@ const CreateCampaign: React.FC = () => {
                   <div className="space-y-2 text-sm">
                     <p><span className="text-muted-foreground">Title:</span> {formData.title}</p>
                     <p><span className="text-muted-foreground">Category:</span> {formData.category}</p>
-                    <p><span className="text-muted-foreground">Goal:</span> ${formData.goalAmount}</p>
+                    <p><span className="text-muted-foreground">Goal:</span> ₹{formData.goalAmount}</p>
                     <p><span className="text-muted-foreground">End Date:</span> {formData.endDate}</p>
                   </div>
                 </div>
@@ -506,13 +590,14 @@ const CreateCampaign: React.FC = () => {
               </div>
             </div>
             
+            <form ref={evidence} onSubmit={event=>event.preventDefault()}><EvidenceFields/></form>
             <div className="bg-blue-50 dark:bg-blue-950/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
               <div className="flex items-center space-x-2">
                 <Eye className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                <h4 className="font-medium text-blue-900 dark:text-blue-100">Ready to Launch</h4>
+                <h4 className="font-medium text-blue-900 dark:text-blue-100">Ready for review</h4>
               </div>
               <p className="text-sm text-blue-700 dark:text-blue-300 mt-1">
-                Your campaign is ready to go live. Once published, it will be visible to all users and start accepting donations.
+                Your campaign stays private until a reviewer approves it. Check your dashboard for feedback.
               </p>
             </div>
           </div>
@@ -524,61 +609,45 @@ const CreateCampaign: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="flex items-center space-x-4 mb-8">
-          <button
-            onClick={() => navigate(-1)}
-            className="p-2 rounded-lg bg-white border border-gray-300 hover:bg-gray-50 transition-colors"
-            aria-label="Go back"
-            title="Go back"
-          >
-            <ArrowLeft className="w-5 h-5 text-foreground" />
-          </button>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Create New Campaign</h1>
-            <p className="text-gray-600">Share your vision and start raising funds</p>
-          </div>
-        </div>
-
-        {/* Progress Steps */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between">
-            {steps.map((step, index) => (
-              <div key={step.number} className="flex items-center">
-                <div className={`flex flex-col items-center ${index < steps.length - 1 ? 'flex-1' : ''}`}>
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-medium ${
-                    currentStep >= step.number
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-gray-200 text-gray-600'
-                  }`}>
-                    {step.number}
-                  </div>
-                  <div className="text-center mt-2">
-                    <p className="text-sm font-medium text-gray-900">{step.title}</p>
-                    <p className="text-xs text-gray-600">{step.description}</p>
-                  </div>
-                </div>
-                {index < steps.length - 1 && (
-                  <div className={`flex-1 h-px mx-4 ${
-                    currentStep > step.number ? 'bg-blue-600' : 'bg-gray-300'
-                  }`} />
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Form Content */}
-        <div className="bg-white rounded-lg shadow-lg p-8">
-          {renderStepContent()}
+    <div className="creator-form creation">
+      <div className="wrap">
+        <header className="creation-head">
+          <button type="button" onClick={()=>navigate(-1)} aria-label="Go back"><ArrowLeft size={17}/>Back</button>
+          <button type="button" disabled={isSubmitting} onClick={saveDraft}><Save size={16}/>Save draft on this device</button>
+          {hasDraft && <button type="button" disabled={isSubmitting} onClick={resumeDraft}>Load saved draft</button>}
+        </header>
+        {draftNotice && <p role="status" className="draft-status">{draftNotice}</p>}
+        <div className="creation-layout">
+          <aside>
+            <div className="eyebrow">Creator workspace</div>
+            <h1>Create a campaign</h1>
+            <ol aria-label="Campaign progress">
+              {steps.map(step=><li key={step.number} aria-current={step.number===currentStep?'step':undefined}>
+                <button type="button" disabled={step.number>=currentStep || isSubmitting} onClick={()=>changeStep(step.number)}>
+                  <span>{step.number<currentStep?<Check size={17}/>:step.number}</span>
+                  <strong>{step.title}<small>{step.description}</small></strong>
+                </button>
+              </li>)}
+            </ol>
+            <p>Creator documents must be approved before publication.</p>
+          </aside>
+          <div className="card-elegant creation-body">
+            <div className="eyebrow">Step {currentStep} of 4</div>
+            <h2 tabIndex={-1} id="step-title">{['Campaign basics','Tell your story','Thank your supporters','Review your campaign'][currentStep-1]}</h2>
+            <p className="step-guide">{[
+              'Introduce your cause and choose a realistic funding target.',
+              'Photos are public. Keep identity documents and private details out of your story.',
+              'Rewards are optional. You can continue without adding a tier.',
+              'Check your public details and attach the evidence required for private review.'
+            ][currentStep-1]}</p>
+            {renderStepContent()}
+          {problem && <p className="form-error" role="alert" id="campaign-error" tabIndex={-1}>{problem}</p>}
 
           {/* Navigation Buttons */}
-          <div className="flex justify-between mt-8 pt-6 border-t border-border">
+          <div className="step-actions flex justify-between mt-8 pt-6 border-t border-border">
             <button
               onClick={prevStep}
-              disabled={currentStep === 1}
+              disabled={currentStep === 1 || isSubmitting}
               className="px-6 py-2 border border-input rounded-lg text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Previous
@@ -589,7 +658,7 @@ const CreateCampaign: React.FC = () => {
                 onClick={nextStep}
                 className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
               >
-                Next
+                Next <ArrowRight size={16}/>
               </button>
             ) : (
               <button
@@ -600,16 +669,17 @@ const CreateCampaign: React.FC = () => {
                 {isSubmitting ? (
                   <>
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" />
-                    <span>Creating Campaign...</span>
+                    <span>Submitting campaign…</span>
                   </>
                 ) : (
                   <>
                     <Save className="w-4 h-4" />
-                    <span>Publish Campaign</span>
+                    <span>Submit for review</span>
                   </>
                 )}
               </button>
             )}
+          </div>
           </div>
         </div>
       </div>

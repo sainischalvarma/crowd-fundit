@@ -2,9 +2,17 @@ const mongoose = require('mongoose');
 
 const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
-  email: { type: String, required: true, unique: true },
-  password: { type: String, required: true },
+  email: { type: String, unique: true, sparse: true, required() { return !this.phone; } },
+  phone: { type: String, unique: true, sparse: true },
+  googleId: { type: String, unique: true, sparse: true, select: false },
+  password: { type: String, required() { return this.role === 'admin'; } },
   role: { type: String, enum: ['donor', 'creator', 'admin'], default: 'donor' },
+  suspended: { type: Boolean, default: false },
+  sessionVersion: { type: Number, default: 0 },
+  readEvents: {type:[String],select:false},
+  moderation: { select: false, type: [{
+    reviewer: mongoose.Schema.Types.ObjectId, action: String, reason: String, at: Date
+  }] },
   avatar: { type: String },
   bio: { type: String },
   totalDonated: { type: Number, default: 0 },

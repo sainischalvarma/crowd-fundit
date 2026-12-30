@@ -1,33 +1,53 @@
 import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import { Users, Clock, DollarSign, MessageCircle, Heart } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { Clock, Heart, ArrowLeft, BadgeCheck, Link2, MapPin, HandHeart, ArrowRight } from 'lucide-react';
 import { useCampaigns } from '../contexts/CampaignContext';
 import { useAuth } from '../contexts/AuthContext';
 import PaymentModal from '../components/PaymentModal';
 import { getCampaignComments, addComment } from '../services/commentsService';
 
+import { useSaved } from '../hooks/useSaved';
+import fallback from '../assets/hero-crowdfunding.jpg';
+import './campaign.css';
+
 const CampaignDetails = () => {
   const { id } = useParams<{ id: string }>();
-  const { getCampaignById } = useCampaigns();
+  const { getCampaignById, loading, loadError } = useCampaigns();
   const { user } = useAuth();
-  const [campaign, setCampaign] = useState(getCampaignById(id || ''));
+  const saved = useSaved();
+  const campaign = getCampaignById(id || '');
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  useEffect(() => {
+    if (import.meta.env.MODE !== 'demo') return;
+    fetch('/api/config').then(response => response.json())
+      .then(config => setDemoEnabled(config.contributions === 'demo')).catch(() => setDemoEnabled(false));
+  }, []);
+  const [share,setShare]=useState('Copy link');
   const [showPayment, setShowPayment] = useState(false);
   const [comments, setComments] = useState(getCampaignComments(id || ''));
   const [newComment, setNewComment] = useState('');
 
   useEffect(() => {
     if (id) {
-      setCampaign(getCampaignById(id));
+      window.scrollTo({top:0,behavior:'instant'});
       setComments(getCampaignComments(id));
+      setShare('Copy link');
+      setNewComment('');
+      setShowPayment(false);
     }
-  }, [id, getCampaignById]);
+  }, [id]);
 
+  if (loading) return <p role="status">Loading campaign…</p>;
+  if (loadError) return <p role="alert">Campaign unavailable. Please reload.</p>;
   if (!campaign) {
     return <div className="min-h-screen flex items-center justify-center">Campaign not found</div>;
   }
 
+  const liked = saved.items.includes(campaign.id);
   const progress = (campaign.currentAmount / campaign.goalAmount) * 100;
   const daysLeft = Math.max(0, Math.ceil((new Date(campaign.endDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)));
+
+  const open = daysLeft > 0 && campaign.status === 'active' && campaign.currentAmount < campaign.goalAmount;
 
   const handleAddComment = () => {
     if (newComment.trim() && user) {
@@ -38,61 +58,65 @@ const CampaignDetails = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        {/* Campaign Header */}
-        <div className="grid lg:grid-cols-3 gap-8 mb-8">
-          <div className="lg:col-span-2">
-            <img 
-              src={campaign.images[0] || '/placeholder.svg'} 
-              alt={campaign.title}
-              className="w-full h-64 object-cover rounded-lg mb-6"
-            />
-            <h1 className="text-3xl font-bold mb-4">{campaign.title}</h1>
-            <p className="text-lg text-muted-foreground mb-6">{campaign.shortDescription}</p>
-            <div className="prose max-w-none">
-              <p>{campaign.fullDescription}</p>
-            </div>
+    <div className="detail-page">
+      <div className="wrap campaign-wrap">
+        <div className="detail-top">
+          <Link to="/explore"><ArrowLeft size={17}/>Explore campaigns</Link>
+          <button type="button" aria-pressed={liked} onClick={()=>saved.toggle(campaign.id)}>
+            <Heart size={16} fill={liked?'currentColor':'none'}/>{liked?'Saved':'Save'}
+          </button>
+          <button type="button" onClick={async () => {
+            try { await navigator.clipboard.writeText(window.location.href); setShare('Link copied'); }
+            catch { setShare('Copy URL from address bar'); }
+          }}><Link2 size={17}/><span aria-live="polite">{share}</span></button>
+        </div>
+        <header className="campaign-intro">
+          <div className="eyebrow">{campaign.category}</div>
+          <h1>{campaign.title}</h1>
+          <div className="organizer">
+            <span>By <strong>{campaign.creatorName}</strong></span>
+            {campaign.creatorVerified && <span><BadgeCheck size={17}/>Creator documents reviewed</span>}
+            {campaign.location && <span><MapPin size={16}/>{campaign.location}</span>}
           </div>
+        </header>
+        <div className="campaign-layout">
+          <img className="campaign-cover" src={campaign.images[0] || fallback} alt={campaign.title}
+            onError={e=>{if(e.currentTarget.src!==fallback)e.currentTarget.src=fallback;}}/>
+          <aside className="contribute">
+            <div className="funding-head">
+              <span>{demoEnabled?'Practice funds raised':'Funds raised'}</span>
+              <strong>₹{campaign.currentAmount.toLocaleString('en-IN')}</strong>
+              <div><span>Goal ₹{campaign.goalAmount.toLocaleString('en-IN')}</span>
+                <b>{Math.floor(progress)}% funded</b></div>
+              <progress aria-label="Funding progress" max={100} value={Math.min(progress,100)}/>
+            </div>
+            <div className="funding-stats">
+              <span><HandHeart size={18}/><b>{campaign.backersCount}</b>{campaign.backersCount===1?'contribution':'contributions'}</span>
+              <span><Clock size={18}/><b>{daysLeft}</b>{daysLeft===1?'day left':'days left'}</span>
+            </div>
+            {!open ? <p className="text-center mb-4">Campaign closed</p> : !demoEnabled ? (
+              <p className="text-center mb-4" role="status">{import.meta.env.MODE==='showcase'?'Sample campaign · Donations disabled':'Contributions are currently unavailable.'}</p>
+            ) : user?.id === campaign.creatorId ? (
+              <p className="text-center mb-4">You cannot contribute to your own campaign.</p>
+            ) : user?.role === 'admin' ? (
+              <p className="text-center mb-4">Admin accounts cannot contribute.</p>
+            ) : user ? (
+              <button onClick={() => setShowPayment(true)} className="w-full btn-hero mb-4">
+                Back this project <ArrowRight size={17}/>
+              </button>
+            ) : (
+              <Link to="/login" state={{campaign:'/campaign/'+campaign.id}} className="block text-center btn-hero mb-4">Sign in to contribute</Link>
+            )}
 
-          {/* Donation Panel */}
-          <div className="card-elegant p-6 h-fit">
-            <div className="text-2xl font-bold text-primary mb-2">
-              ₹{campaign.currentAmount.toLocaleString()}
-            </div>
-            <div className="text-muted-foreground mb-4">
-              raised of ₹{campaign.goalAmount.toLocaleString()} goal
-            </div>
-            
-            <div className="w-full bg-muted rounded-full h-3 mb-4">
-              <div 
-                className="bg-gradient-primary h-3 rounded-full"
-                style={{ width: `${Math.min(progress, 100)}%` }}
-              />
-            </div>
 
-            <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
-              <div className="text-center">
-                <div className="font-bold text-lg">{campaign.backersCount}</div>
-                <div className="text-muted-foreground">backers</div>
-              </div>
-              <div className="text-center">
-                <div className="font-bold text-lg">{daysLeft}</div>
-                <div className="text-muted-foreground">days to go</div>
-              </div>
-            </div>
-
-            <button 
-              onClick={() => setShowPayment(true)}
-              className="w-full btn-hero mb-4"
-            >
-              Back this project
-            </button>
-
-            <div className="text-center text-sm text-muted-foreground">
-              by {campaign.creatorName}
-            </div>
-          </div>
+            {demoEnabled && open && <p className="practice-note">Practice only · No money will be transferred</p>}
+            {campaign.evidenceReviewed && <p className="review-note"><BadgeCheck size={17}/>Campaign evidence reviewed</p>}
+          </aside>
+          <article className="campaign-story">
+            <h2>About this campaign</h2>
+            <p>{campaign.shortDescription}</p>
+            {campaign.fullDescription !== campaign.shortDescription && <p>{campaign.fullDescription}</p>}
+          </article>
         </div>
 
         {/* Rewards Section */}
@@ -120,16 +144,17 @@ const CampaignDetails = () => {
         )}
 
         {/* Comments Section */}
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold mb-4">Comments ({comments.length})</h2>
+        <div className="campaign-comments">
+          <h2>Comments ({comments.length})</h2>
+          <p>Comments stay on this device. Only people using this browser can see them.</p>
           
           {user && (
             <div className="card-elegant p-4 mb-6">
               <textarea
                 value={newComment}
                 onChange={(e) => setNewComment(e.target.value)}
-                placeholder="Leave a comment..."
-                className="w-full p-3 border rounded-lg resize-none"
+                aria-label="Comment" placeholder="Write a comment…"
+                className="w-full p-3 border rounded-lg resize-none bg-background"
                 rows={3}
               />
               <button 
@@ -137,7 +162,7 @@ const CampaignDetails = () => {
                 className="mt-2 btn-hero"
                 disabled={!newComment.trim()}
               >
-                Post Comment
+                Save comment on this device
               </button>
             </div>
           )}
@@ -152,12 +177,7 @@ const CampaignDetails = () => {
                   </span>
                 </div>
                 <p className="text-muted-foreground">{comment.content}</p>
-                <div className="flex items-center mt-2 space-x-4">
-                  <button className="flex items-center space-x-1 text-sm text-muted-foreground hover:text-primary">
-                    <Heart className="w-4 h-4" />
-                    <span>{comment.likes}</span>
-                  </button>
-                </div>
+
               </div>
             ))}
           </div>
@@ -169,6 +189,8 @@ const CampaignDetails = () => {
         onClose={() => setShowPayment(false)}
         campaignId={campaign.id}
         campaignTitle={campaign.title}
+        campaignImage={campaign.images[0] || fallback}
+        key={campaign.id}
       />
     </div>
   );

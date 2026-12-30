@@ -1,104 +1,123 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const Donation = require('../models/Donation');
 const User = require('../models/User');
 const router = express.Router();
 
-// Get all users
-router.get('/', async (req, res) => {
+const { authorize, startSession, endSession } = require('../src/session');
+
+router.get('/me', authorize(), (req, res) => res.json(req.user));
+router.post('/logout', endSession);
+router.get('/', authorize('admin'), async (req, res) => {
   try {
-    const users = await User.find().populate('campaigns donations');
-    res.json(users);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.json(await User.find().select('-password'));
+  } catch {
+    res.sendStatus(500);
   }
 });
 
-// Get user by ID
-router.get('/:id', async (req, res) => {
+router.post('/me/become-creator', authorize('donor'), async (req,res)=>{
+  if (req.body?.confirm !== true) return res.sendStatus(400);
   try {
-    const user = await User.findById(req.params.id).populate('campaigns donations');
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    const result = await User.updateOne({
+      _id:req.user._id, role:'donor', suspended:{$ne:true}
+    },{$set:{role:'creator'}});
+    res.sendStatus(result.modifiedCount ? 204 : 409);
+  } catch { res.sendStatus(503); }
+});
+
+router.post('/me/logout-others', authorize(), require('../src/session').endOtherSessions);
+
+router.get('/me/donations', authorize(), async (req, res) => {
+  try {
+    const rows = await Donation.find({ donor: req.user._id, paymentMethod: req.app.locals.demo ? 'demo' : {$ne:'demo'} })
+      .select('amount createdAt transactionId campaign thanks anonymous').sort({ createdAt: -1 })
+      .populate('campaign', 'title category');
+    res.json(rows);
+  } catch {
+    res.sendStatus(500);
+  }
+});
+
+router.get('/:id', authorize(), async (req, res) => {
+  if (req.user.role !== 'admin' && req.user.id !== req.params.id) return res.sendStatus(403);
+  try {
+    const user = await User.findById(req.params.id).select('-password');
+    if (!user) return res.sendStatus(404);
     res.json(user);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+  } catch {
+    res.sendStatus(400);
   }
 });
 
-// Register new user
+function validCredentials(email, password) {
+  return typeof email === 'string' && /^\S+@\S+\.\S+$/.test(email) &&
+    typeof password === 'string' && password.length > 0 && Buffer.byteLength(password) <= 72;
+}
+
 router.post('/register', async (req, res) => {
+  const { name, email, password, role } = req.body || {};
+  if (!validCredentials(email, password) || password.length < 8 ||
+      typeof name !== 'string' || !name.trim() || !['donor', 'creator'].includes(role)) {
+    return res.sendStatus(400);
+  }
   try {
-    const { name, email, password, role } = req.body;
-    
-    // Check if user already exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(400).json({ error: 'User already exists' });
-    }
-    
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-    
-    const user = new User({
-      name,
-      email,
-      password: hashedPassword,
-      role
-    });
-    
-    await user.save();
-    
-    // Return user without password
-    const { password: _, ...userWithoutPassword } = user.toObject();
-    res.status(201).json(userWithoutPassword);
+    if ((await req.app.locals.owner())?.email === email.toLowerCase()) return res.sendStatus(409);
+    const user = await User.create({ name: name.trim(), email: email.toLowerCase(),
+      password: await bcrypt.hash(password, 10), role });
+    res.status(201).json(await startSession(res, user, false));
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    res.sendStatus(error.code === 11000 ? 409 : 500);
   }
 });
 
-// Login user
+router.post('/admin-login', async (req, res) => {
+  const { email, password } = req.body || {};
+  if (!validCredentials(email, password)) return res.sendStatus(400);
+  try {
+    const owner = await req.app.locals.owner();
+    if (!owner) return res.sendStatus(503);
+    if (email.toLowerCase() !== owner.email || !await bcrypt.compare(password, owner.hash)) {
+      return res.sendStatus(401);
+    }
+    // Never promote an existing donor or creator, even with a matching address.
+    const user = await User.findOneAndUpdate({ email: owner.email, role: 'admin' },
+      { $setOnInsert: { name: 'Owner', password: owner.hash } },
+      { upsert: true, returnDocument: 'after' });
+    if (user.suspended) return res.sendStatus(403);
+    res.json(await startSession(res, user, false, owner.hash));
+  } catch (error) {
+    res.sendStatus(error.code === 11000 ? 409 : 503);
+  }
+});
+
 router.post('/login', async (req, res) => {
+  const { email, password, remember } = req.body || {};
+  if (!validCredentials(email, password)) return res.sendStatus(400);
   try {
-    const { email, password } = req.body;
-    
-    // Find user by email
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-    
-    // Check password
-    const isValidPassword = await bcrypt.compare(password, user.password);
-    if (!isValidPassword) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-    
-    // Return user without password
-    const { password: _, ...userWithoutPassword } = user.toObject();
-    res.json(userWithoutPassword);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
+    const user = await User.findOne({ email: email.toLowerCase() });
+    if (user?.role === 'admin' || !user?.password || !await bcrypt.compare(password, user.password)) return res.sendStatus(401);
+    if (user.suspended) return res.sendStatus(403);
+    res.json(await startSession(res, user, remember === true));
+  } catch {
+    res.sendStatus(500);
   }
 });
 
-// Create new user (admin only)
-router.post('/', async (req, res) => {
-  try {
-    const user = new User(req.body);
-    await user.save();
-    res.status(201).json(user);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
+router.put('/:id', authorize(), async (req, res) => {
+  if (req.user.role !== 'admin' && req.user.id !== req.params.id) return res.sendStatus(403);
+  const fields = {};
+  for (const key of ['name', 'bio', 'avatar']) {
+    if (typeof req.body?.[key] === 'string') fields[key] = req.body[key];
   }
-});
-
-// Update user
-router.put('/:id', async (req, res) => {
+  if (!Object.keys(fields).length) return res.sendStatus(400);
   try {
-    const user = await User.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    const user = await User.findByIdAndUpdate(req.params.id, { $set: fields },
+      { returnDocument: 'after', runValidators: true }).select('-password');
+    if (!user) return res.sendStatus(404);
     res.json(user);
-  } catch (error) {
-    res.status(400).json({ error: error.message });
+  } catch {
+    res.sendStatus(400);
   }
 });
 

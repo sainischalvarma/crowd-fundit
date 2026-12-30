@@ -1,0 +1,44 @@
+body:has(.auth-shell) :is(.mast,.foot) {display:none}
+.auth-shell {width:min(1180px,92%);margin:auto;min-height:100svh;display:flex;flex-direction:column;color:var(--ink)}
+.auth-shell>header,.auth-shell>footer,.auth-shell>header>a:last-child {display:flex;align-items:center}
+.auth-shell>header {justify-content:space-between;min-height:78px}
+.auth-shell>header>a:last-child {gap:7px;font-size:14px;font-weight:650;color:var(--dim)}
+.auth-shell>footer {gap:18px;font-size:12px;color:var(--dim);min-height:60px;justify-content:flex-end}
+.auth-shell>footer span {margin-right:auto}
+.auth-shell a:not(.brand):hover {text-decoration:underline}
+.auth-shell .auth-frame {flex:1;grid-template-columns:48% minmax(0,1fr);gap:0;padding:0;background:var(--paper);border:1px solid hsl(var(--border));border-radius:30px;min-height:0;align-items:center;box-shadow:0 20px 65px -40px #06392d36}
+.auth-shell .auth-art {display:flex;flex-direction:column;justify-content:center;align-items:center;position:sticky;top:12px;align-self:start;width:100%;height:max(600px,calc(100svh - 140px));max-height:980px;border-radius:29px;overflow:hidden;color:white;background:radial-gradient(ellipse at 48% 63%,#117d64,transparent 61%),linear-gradient(145deg,#07332e,#06483e 62%,#032e2c)}
+.auth-art:before {content:'';position:absolute;inset:0;background:radial-gradient(#b4ffe438 1px,transparent 1px) 0 0/23px 23px;mask-image:linear-gradient(115deg,black,transparent 42%,black);pointer-events:none}
+.auth-message {font-size:clamp(45px,min(5vw,7vh),74px);letter-spacing:-.055em;line-height:1.04;text-align:center;font-weight:800}
+.auth-message em {color:#9cf4c8;letter-spacing:-.035em}
+.auth-shell .planet {width:min(90%,52vh,510px);margin:0 auto}
+.auth-art>p {font-size:13px;color:#caf0e1}
+.auth-shell .auth-content {width:min(400px,84%);margin:40px auto}
+.auth-content h1 {font-weight:800;letter-spacing:-.055em;font-size:clamp(30px,3vw,39px);line-height:1.2}
+.auth-content>p {font-size:14px;color:var(--dim);margin-top:8px}
+.auth-content .identity {margin-top:26px}
+.auth-content .method-list button {display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+.auth-content .method-list button:hover:not(:disabled) {color:var(--green)}
+.auth-content .identity .btn-hero {min-height:50px;border-radius:13px;font-size:15px}
+.auth-content .identity .btn-hero:disabled {opacity:1;background:hsl(var(--muted));color:var(--dim);box-shadow:none;cursor:not-allowed}
+.auth-content .identity .form-error {background:color-mix(in srgb,hsl(var(--destructive)) 7%,transparent);border:0;border-left:3px solid hsl(var(--destructive))}
+.auth-content .auth-switch {border-top:1px solid hsl(var(--border));padding-top:20px;margin-top:24px;text-align:center}
+.auth-switch a {color:var(--green);font-weight:750}
+.auth-shell :focus-visible {outline:3px solid var(--green);outline-offset:3px}
+.auth-content .identity form.space-y-6>*+* {margin-top:16px}
+.auth-content .identity select {min-width:0}
+@media(max-width:940px){
+ .auth-shell .auth-frame {display:flex;justify-content:center}
+ .auth-shell .auth-art {display:none}
+ .auth-shell {max-width:530px}
+ .auth-shell .auth-content {width:min(400px,89%)}
+}
+@media(max-width:540px){
+ .auth-shell {width:100%;padding:0 5%;background:var(--paper)}
+ .auth-shell>header {min-height:68px;border-bottom:1px solid hsl(var(--border))}
+ .auth-shell>header>a:last-child {font-size:12px;gap:3px}
+ .auth-shell .auth-frame {box-shadow:none;border:0;align-items:flex-start}
+ .auth-shell .auth-content {width:100%;margin:32px auto}
+ .auth-shell>footer {flex-wrap:wrap;gap:10px;font-size:11px}
+ .auth-content .method-list button {flex-direction:column;gap:4px;font-size:12px}
+}

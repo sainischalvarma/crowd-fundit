@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { X, CreditCard, Smartphone, DollarSign } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { X, Check, Info } from 'lucide-react';
 import { processPayment, paymentMethods, PaymentMethod } from '../services/paymentService';
 import { useCampaigns } from '../contexts/CampaignContext';
+import { anonymousDefault } from '../services/donorPreferences';
 import { useAuth } from '../contexts/AuthContext';
 
 interface PaymentModalProps {
@@ -9,9 +10,12 @@ interface PaymentModalProps {
   onClose: () => void;
   campaignId: string;
   campaignTitle: string;
+  campaignImage: string;
 }
 
-const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle }: PaymentModalProps) => {
+const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle, campaignImage }: PaymentModalProps) => {
+  const [anonymous,setAnonymous] = useState(true);
+  const [message,setMessage] = useState('');
   const [amount, setAmount] = useState('');
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(paymentMethods[0]);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -21,118 +25,120 @@ const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle }: PaymentMod
   const { donateToCampaign } = useCampaigns();
   const { user } = useAuth();
 
+  const [errorMessage, setErrorMessage] = useState('');
   const handlePayment = async () => {
-    if (!amount || !user) return;
+    if (!user || isProcessing) return;
+    setErrorMessage('');
+    if (!Number.isSafeInteger(Number(amount)) || Number(amount) <= 0) {
+      setErrorMessage('Enter a positive whole number of rupees.');
+      return;
+    }
     
     setIsProcessing(true);
     
     try {
       const response = await processPayment({
-        amount: parseInt(amount),
+        amount: Number(amount),
         campaignId,
         donorId: user.id,
         method: selectedMethod
       });
       
       if (response.success && response.transactionId) {
-        await donateToCampaign(campaignId, parseInt(amount), user.id);
+        await donateToCampaign(campaignId, Number(amount), response.transactionId, anonymous, message);
         setTransactionId(response.transactionId);
         setShowSuccess(true);
+      } else {
+        setErrorMessage("Simulation failed. No contribution recorded.");
       }
-    } catch (error) {
-      console.error('Payment failed:', error);
+    } catch {
+      setErrorMessage('Unable to confirm. Refresh the campaign before trying again.');
     } finally {
       setIsProcessing(false);
     }
   };
 
   const resetModal = () => {
-    setAmount('');
+    setErrorMessage('');
+    setSelectedMethod(paymentMethods[0]);
+    setAmount('');setAnonymous(true);setMessage('');
     setShowSuccess(false);
     setTransactionId('');
     setIsProcessing(false);
     onClose();
   };
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    setAnonymous(anonymousDefault(user?.id));
+    const node=dialog.current;
+    node?.showModal();
+    return () => node?.close();
+  },[isOpen,user?.id]);
+  const done = useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    if(showSuccess) {
+      done.current?.focus();
+      dialog.current?.scrollTo(0,0);
+    }
+  },[showSuccess]);
   if (!isOpen) return null;
-
+  const valid = Number.isSafeInteger(Number(amount)) && Number(amount)>0;
+  const formatted = valid ? '₹'+Number(amount).toLocaleString('en-IN') : '—';
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-        <div className="flex justify-between items-center mb-4">
-          <h3 className="text-xl font-semibold">Support This Campaign</h3>
-          <button onClick={resetModal} className="text-gray-500 hover:text-gray-700">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {showSuccess ? (
-          <div className="text-center py-8">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <DollarSign className="w-8 h-8 text-green-600" />
-            </div>
-            <h4 className="text-lg font-semibold text-green-600 mb-2">Payment Successful!</h4>
-            <p className="text-gray-600 mb-4">Thank you for supporting {campaignTitle}</p>
-            <p className="text-sm text-gray-500 mb-6">Transaction ID: {transactionId}</p>
-            <button onClick={resetModal} className="btn-hero">
-              Continue
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="mb-4">
-              <label className="block text-sm font-medium mb-2">Donation Amount (₹)</label>
-              <input
-                type="number"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="Enter amount"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                min="1"
-              />
-            </div>
-
-            <div className="mb-6">
-              <label className="block text-sm font-medium mb-3">Payment Method</label>
-              <div className="space-y-2">
-                {paymentMethods.map((method) => (
-                  <button
-                    key={method.id}
-                    onClick={() => setSelectedMethod(method)}
-                    className={`w-full p-3 border rounded-lg flex items-center space-x-3 transition-colors ${
-                      selectedMethod.id === method.id
-                        ? 'border-blue-500 bg-blue-50'
-                        : 'border-gray-300 hover:border-gray-400'
-                    }`}
-                  >
-                    <span className="text-xl">{method.icon}</span>
-                    <span className="font-medium">{method.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex space-x-3">
-              <button
-                onClick={resetModal}
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-                disabled={isProcessing}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handlePayment}
-                disabled={!amount || isProcessing}
-                className="flex-1 btn-hero disabled:opacity-50"
-              >
-                {isProcessing ? 'Processing...' : `Donate ₹${amount || '0'}`}
-              </button>
-            </div>
-          </>
-        )}
+    <dialog className="payment checkout" ref={dialog} aria-labelledby="payment-title"
+      onCancel={event=>{event.preventDefault();if(!isProcessing)resetModal();}}>
+      <div className="flex justify-between items-center mb-3">
+        <div className="eyebrow">Practice checkout</div>
+        <button className="icon-btn" aria-label="Close" disabled={isProcessing} onClick={resetModal}><X size={19}/></button>
       </div>
-    </div>
+      <h2 id="payment-title">{showSuccess?'Contribution recorded':'Support this campaign'}</h2>
+      <div className="checkout-campaign">
+        <img src={campaignImage} alt="" onError={e=>{e.currentTarget.hidden=true;}}/>
+        <strong>{campaignTitle}</strong>
+      </div>
+      <div className="notice"><Info size={17}/>Demo only. No money will be transferred.</div>
+      {showSuccess ? (
+        <div className="text-center" role="status">
+          <div className="success-check"><Check size={35}/></div>
+          <strong className="text-3xl">{formatted}</strong>
+          <p className="mt-2">Thank you for supporting this campaign.</p>
+          <p className="my-5 text-xs break-all text-muted-foreground">Reference · {transactionId}</p>
+          <button className="btn-hero w-full" ref={done} onClick={resetModal}>Done</button>
+        </div>
+      ) : (
+        <form onSubmit={e=>{e.preventDefault();void handlePayment();}}>
+          <fieldset disabled={isProcessing}>
+            <legend>Choose an amount</legend>
+            <div className="preset">
+              {[100,500,1000,2500].map(n=><button type="button" aria-pressed={Number(amount)===n}
+                key={n} onClick={()=>{setAmount(String(n));setErrorMessage('');}}>₹{n.toLocaleString('en-IN')}</button>)}
+            </div>
+            <label>Amount in rupees
+              <input type="number" min="1" required step="1" inputMode="numeric" placeholder="Custom amount"
+                value={amount} onChange={e=>setAmount(e.target.value)}/>
+            </label>
+            <label>Simulated method
+              <select value={selectedMethod.id} onChange={e=>setSelectedMethod(paymentMethods.find(m=>m.id===e.target.value) || paymentMethods[0])}>
+                {paymentMethods.map(method=><option value={method.id} key={method.id}>{method.name}</option>)}
+              </select>
+            </label>
+            <label>Message for the creator (optional)
+              <input type="text" placeholder="Write a note of encouragement" maxLength={300} value={message} onChange={e=>setMessage(e.target.value)}/>
+            </label>
+            <label className="checkout-privacy"><input type="checkbox" checked={anonymous} onChange={e=>setAnonymous(e.target.checked)}/> Hide my name from the creator</label>
+          </fieldset>
+          {errorMessage && <p className="text-destructive my-4" role="alert">{errorMessage}</p>}
+          <div className="checkout-total" aria-live="polite">
+            <span>Demo contribution</span><strong>{formatted}</strong>
+          </div>
+          <button className="w-full btn-hero" disabled={isProcessing || !valid}>
+            {isProcessing?'Recording…':'Confirm demo contribution'}
+          </button>
+        </form>
+      )}
+    </dialog>
   );
 };
-
 export default PaymentModal;

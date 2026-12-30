@@ -1,4 +1,11 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+import defaultImage from '../assets/hero-crowdfunding.jpg';
+const configuredApi = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+export const API_BASE_URL = import.meta.env.MODE === "demo" || import.meta.env.DEV && /^http:\/\/(localhost|127\.0\.0\.1):5000\/api\/?$/.test(configuredApi)
+  ? '/api' : configuredApi;
+
+function request(url: string, init?: RequestInit) {
+  return fetch(url, { ...init, credentials: 'include' });
+}
 
 export interface Campaign {
   _id?: string;
@@ -6,6 +13,12 @@ export interface Campaign {
   description: string;
   goal?: number;
   goalAmount?: number;
+  currentAmount?: number;
+  creatorName?: string;
+  creatorVerified?: boolean;
+  shortDescription?: string;
+  images?: string[];
+  rewards?: unknown[];
   raised?: number;
   raisedAmount?: number;
   creator: string;
@@ -13,19 +26,23 @@ export interface Campaign {
   image?: string;
   imageUrl?: string;
   endDate: string;
-  status: 'active' | 'completed' | 'cancelled';
+  note?: string;
+  status: 'pending' | 'rejected' | 'active' | 'completed' | 'cancelled';
   createdAt?: string;
   dateCreated?: string;
   updatedAt?: string;
   backersCount?: number;
   location?: string;
-  tags?: string;
+  evidenceReviewed?: boolean;
+  evidenceUntil?: string;
+  tags?: string | string[];
 }
 
 export interface User {
   _id?: string;
   name: string;
-  email: string;
+  email?: string;
+  phone?: string;
   role: 'donor' | 'creator' | 'admin';
   avatar?: string;
   bio?: string;
@@ -37,96 +54,97 @@ export interface User {
   updatedAt?: string;
 }
 
+export interface Contribution {
+  thanks?: string;
+  anonymous?: boolean;
+  _id: string;
+  transactionId: string;
+  amount: number;
+  createdAt: string;
+  campaign: { _id: string; title: string; category: string } | null;
+}
+
 export interface AuthResponse {
   user: User;
   message?: string;
 }
 
+export interface SignInOptions {
+  liveSms?: boolean;
+  liveEmail?: boolean;
+  demo: boolean;
+  channels: ('email'|'sms')[];
+  googleClientId: string;
+}
+export type IdentityResult = User | { ticket: string };
+export interface CodeRequest { challenge: string; preview?: string; expiresIn: number; retryAfter: number }
+
+export async function identity<T>(path: string, body?: object): Promise<T> {
+  const response=await request(API_BASE_URL+'/identity/'+path, body ? {
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  } : undefined);
+  if (!response.ok) {
+    const details=await response.json().catch(()=>null);
+    const messages: Record<number,string>={
+      400:'Check the details and try again.',
+      401:'Verification failed or expired. Check your code or start again.',
+      403:details?.reason==='use_google'?'Sign in with Google for this account.':details?.reason==='use_email'?'Use an email code for this Google address.':'Use your password to sign in to this account.',
+      409:path==='send'||path==='link/send'?'Delivery settings changed. No code was sent. Refresh the page and try again.':'This contact is already in use. Sign in with the original method.',
+      429:'Too many attempts. Please wait before trying again.',
+      503:'This method is unavailable. Try another sign-in option.'
+    };
+    throw new Error(messages[response.status] || 'Unable to sign in. Please try again.');
+  }
+  return response.json();
+}
+
 class ApiService {
   // User Authentication
-  async login(email: string, password: string): Promise<User> {
-    try {
-      // Add timeout to prevent hanging requests
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
-      
-      const response = await fetch(`${API_BASE_URL}/users/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-        signal: controller.signal
-      });
-      
-      clearTimeout(timeoutId);
-      
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Login failed');
-      }
-      return response.json();
-    } catch (error) {
-      // Fallback: Check if user exists in localStorage from previous signup
-      const savedUsers = JSON.parse(localStorage.getItem('crowdfund_users') || '[]');
-      const existingUser = savedUsers.find((u: User) => u.email === email);
-      
-      if (existingUser && email && password) {
-        return existingUser;
-      }
-      
-      // Default fallback user
-      if (email && password) {
-        const username = email.split('@')[0];
-        return {
-          _id: '1',
-          name: username,
-          email: email,
-          role: 'donor' as const
-        };
-      }
-      throw new Error('Invalid credentials');
-    }
+  private async authenticate(action: string, data?: object): Promise<User> {
+    const response = await request(API_BASE_URL + '/users/' + action, data ? {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+    } : undefined);
+    if (!response.ok) throw new Error('Authentication failed');
+    return response.json();
   }
 
-  async register(name: string, email: string, password: string, role: 'donor' | 'creator'): Promise<User> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/users/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, role })
-      });
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Registration failed');
-      }
-      return response.json();
-    } catch (error) {
-      // Fallback: Save user to localStorage when backend is not available
-      if (name && email && password) {
-        const newUser = {
-          _id: Date.now().toString(),
-          name: name,
-          email: email,
-          role: role
-        };
-        
-        // Save to localStorage for future logins
-        const savedUsers = JSON.parse(localStorage.getItem('crowdfund_users') || '[]');
-        savedUsers.push(newUser);
-        localStorage.setItem('crowdfund_users', JSON.stringify(savedUsers));
-        
-        return newUser;
-      }
-      throw new Error('Registration failed');
-    }
+  login(email: string, password: string, remember = false) {
+    return this.authenticate('login', { email, password, remember });
   }
 
-  // Campaign Management
-  async getCampaigns(): Promise<Campaign[]> {
+  register(name: string, email: string, password: string, role: 'donor' | 'creator') {
+    return this.authenticate('register', { name, email, password, role });
+  }
+
+  currentUser() {
+    return this.authenticate('me');
+  }
+
+  async logout() {
+    const response = await request(API_BASE_URL + '/users/logout', { method: 'POST' });
+    if (!response.ok) throw new Error('Logout failed');
+  }
+
+  async submissions(admin: boolean): Promise<Campaign[]> {
+    const response = await request(API_BASE_URL + '/campaigns/' + (admin ? 'queue' : 'mine'));
+    if (!response.ok) throw new Error('Unable to load submissions');
+    return response.json();
+  }
+
+  async decide(id: string, decision: 'approve' | 'reject', note: string, review:{revision:string;snapshot:string;acknowledged:boolean}) {
+    const response = await request(API_BASE_URL + '/campaigns/' + id + '/review', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision, note, ...review })
+    });
+    if (!response.ok) throw new Error('Review failed');
+  }
+
+  async getCampaigns() {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
       
-      const response = await fetch(`${API_BASE_URL}/campaigns`, {
+      const response = await request(`${API_BASE_URL}/campaigns`, {
         signal: controller.signal
       });
       
@@ -135,45 +153,45 @@ class ApiService {
       if (!response.ok) throw new Error('Failed to fetch campaigns');
       const campaigns = await response.json();
       
-      console.log('Raw campaigns from API:', campaigns);
       
       // Transform MongoDB data to match frontend expectations
       const transformedCampaigns = campaigns.map((campaign: any) => ({
         id: campaign._id,
         title: campaign.title,
-        shortDescription: campaign.description,
+        shortDescription: campaign.shortDescription || campaign.description,
         fullDescription: campaign.description,
         goalAmount: campaign.goalAmount || campaign.goal,
-        currentAmount: campaign.currentAmount || campaign.raisedAmount || campaign.raised || 0,
+        currentAmount: Math.max(campaign.currentAmount || 0, campaign.raised || 0),
         category: campaign.category,
         endDate: campaign.endDate,
-        images: [campaign.image || campaign.imageUrl || '/placeholder.svg'],
-        creatorName: campaign.creator,
+        images: campaign.images?.length ? campaign.images : [campaign.image || campaign.imageUrl || defaultImage],
+        location: campaign.location, evidenceReviewed: campaign.evidenceReviewed,
+        creatorVerified: campaign.creatorVerified === true,
+        creatorName: campaign.creatorName || campaign.creator,
         creatorId: campaign.creator,
         backersCount: campaign.backersCount || 0,
         createdAt: campaign.createdAt || campaign.dateCreated,
         status: campaign.status,
         tags: campaign.tags ? (typeof campaign.tags === 'string' ? campaign.tags.split(',') : campaign.tags) : [],
-        rewards: [],
+        rewards: campaign.rewards || [],
         updatesCount: 0
       }));
       
-      console.log('Transformed campaigns:', transformedCampaigns);
       return transformedCampaigns;
     } catch (error) {
       console.error('Error fetching campaigns:', error);
-      return [];
+      throw error;
     }
   }
 
   async getCampaign(id: string): Promise<Campaign> {
-    const response = await fetch(`${API_BASE_URL}/campaigns/${id}`);
+    const response = await request(`${API_BASE_URL}/campaigns/${id}`);
     if (!response.ok) throw new Error('Failed to fetch campaign');
     return response.json();
   }
 
   async createCampaign(campaign: Omit<Campaign, '_id' | 'raised' | 'createdAt' | 'updatedAt'>): Promise<Campaign> {
-    const response = await fetch(`${API_BASE_URL}/campaigns`, {
+    const response = await request(`${API_BASE_URL}/campaigns`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(campaign)
@@ -183,7 +201,7 @@ class ApiService {
   }
 
   async updateCampaign(id: string, updates: Partial<Campaign>): Promise<Campaign> {
-    const response = await fetch(`${API_BASE_URL}/campaigns/${id}`, {
+    const response = await request(`${API_BASE_URL}/campaigns/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates)
@@ -193,18 +211,32 @@ class ApiService {
   }
 
   async deleteCampaign(id: string): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/campaigns/${id}`, {
+    const response = await request(`${API_BASE_URL}/campaigns/${id}`, {
       method: 'DELETE'
     });
     if (!response.ok) throw new Error('Failed to delete campaign');
   }
 
-  async donateToCampaign(campaignId: string, amount: number): Promise<Campaign> {
+  async saveName(id: string, name: string): Promise<User> {
+    const response = await request(API_BASE_URL + '/users/' + id, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name })
+    });
+    if (!response.ok) throw new Error('Profile update failed');
+    return response.json();
+  }
+
+  async contributions(): Promise<Contribution[]> {
+    const response = await request(API_BASE_URL + '/users/me/donations');
+    if (!response.ok) throw new Error('Could not load donation history');
+    return response.json();
+  }
+
+  async donateToCampaign(campaignId: string, amount: number, transactionId: string, anonymous: boolean, message: string): Promise<Campaign> {
     try {
-      const response = await fetch(`${API_BASE_URL}/campaigns/${campaignId}/donate`, {
+      const response = await request(`${API_BASE_URL}/campaigns/${campaignId}/donate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount })
+        body: JSON.stringify({ amount, transactionId, anonymous, message })
       });
       if (!response.ok) throw new Error('Failed to process donation');
       return response.json();

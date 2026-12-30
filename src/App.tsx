@@ -1,32 +1,37 @@
+import Tour from './pages/Tour';
+import { lazy, Suspense } from 'react';
+import Information from './pages/Information';
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { AuthProvider, useAuth } from "./contexts/AuthContext";
-import { CampaignProvider } from "./contexts/CampaignContext";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { AuthProvider } from "./contexts/AuthProvider";
+import { useAuth } from "./contexts/AuthContext";
+import { CampaignProvider } from "./contexts/CampaignProvider";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Landing from "./pages/Landing";
 import Explore from "./pages/Explore";
-import DonorDashboard from "./pages/DonorDashboard";
+const DonorDashboard = lazy(() => import("./pages/DonorDashboard"));
 import CreatorDashboard from "./pages/CreatorDashboard";
+import AdminLogin from './pages/AdminLogin';
 import AdminDashboard from "./pages/AdminDashboard";
 import Analytics from "./pages/Analytics";
-import Login from "./pages/Login";
-import Signup from "./pages/Signup";
+const Login = lazy(() => import("./pages/Login"));
+const Signup = lazy(() => import("./pages/Signup"));
 import CreateCampaign from "./pages/CreateCampaign";
 import CampaignDetails from "./pages/CampaignDetails";
-import Profile from "./pages/Profile";
+const Profile = lazy(() => import("./pages/Profile"));
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
 // Protected Route Component
-const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+const ProtectedRoute = ({ children, roles }: { children: React.ReactNode; roles?: string[] }) => {
   const { user, isLoading } = useAuth();
-  
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -34,21 +39,27 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
-  
+
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={roles?.length===1 && roles[0]==="admin" ? "/admin" : "/login"} replace />;
   }
-  
+
+  if (roles && !roles.includes(user.role)) return <Navigate to="/" replace />;
   return <>{children}</>;
 };
 
 // Dashboard Router Component
 const DashboardRouter = () => {
+  const location = useLocation();
+  const returnPath = location.state?.campaign;
   const { user } = useAuth();
-  
+
   if (!user) return <Navigate to="/login" replace />;
-  
+
   // Route user to appropriate dashboard based on their role
+  if (typeof returnPath === 'string' && /^\/campaign\/[0-9a-f]{24}$/i.test(returnPath)) {
+    return <Navigate to={returnPath} replace />;
+  }
   switch (user.role) {
     case 'admin':
       return <Navigate to="/admin-dashboard" replace />;
@@ -63,38 +74,40 @@ const DashboardRouter = () => {
 // Main App Content Component
 const AppContent = () => {
   const { user } = useAuth();
-  
+
   return (
-    <BrowserRouter>
+    <BrowserRouter useTransitions={false}>
       <div className="min-h-screen flex flex-col">
-        {user && <Navbar />}
+        <Navbar />
         <main className="flex-1">
+          <Suspense fallback={<p className="p-10 text-center" role="status">Loading account…</p>}>
           <Routes>
-            {/* Public routes */}
-            <Route 
-              path="/" 
-              element={user ? <DashboardRouter /> : <Landing />} 
+            {import.meta.env.MODE==='showcase' && <Route path="/product-tour" element={<Tour/>}/>}
+            <Route path="/admin" element={import.meta.env.MODE==='showcase'?<Navigate to="/product-tour?view=admin" replace/>:<AdminLogin />} />
+            <Route path="/privacy" element={<Information privacy />} />
+            <Route path="/terms" element={<Information />} />
+            <Route
+              path="/"
+              element={user ? <DashboardRouter /> : <Landing />}
             />
-            <Route 
-              path="/login" 
-              element={user ? <DashboardRouter /> : <Login />} 
+            <Route
+              path="/login"
+              element={import.meta.env.MODE==="showcase"?<Navigate to="/product-tour" replace/>:user ? <DashboardRouter /> : <Login />}
             />
-            <Route 
-              path="/signup" 
-              element={user ? <DashboardRouter /> : <Signup />} 
+            <Route
+              path="/signup"
+              element={import.meta.env.MODE==="showcase"?<Navigate to="/product-tour" replace/>:user ? <DashboardRouter /> : <Signup />}
             />
             <Route
               path="/explore"
               element={
-                <ProtectedRoute>
-                  <Explore />
-                </ProtectedRoute>
+                <Explore />
               }
             />
             <Route
               path="/donor-dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute roles={["donor","creator"]}>
                   <DonorDashboard />
                 </ProtectedRoute>
               }
@@ -102,7 +115,7 @@ const AppContent = () => {
             <Route
               path="/creator-dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute roles={["creator"]}>
                   <CreatorDashboard />
                 </ProtectedRoute>
               }
@@ -110,7 +123,7 @@ const AppContent = () => {
             <Route
               path="/admin-dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute roles={["admin"]}>
                   <AdminDashboard />
                 </ProtectedRoute>
               }
@@ -126,7 +139,7 @@ const AppContent = () => {
             <Route
               path="/create-campaign"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute roles={["creator"]}>
                   <CreateCampaign />
                 </ProtectedRoute>
               }
@@ -142,9 +155,7 @@ const AppContent = () => {
             <Route
               path="/campaign/:id"
               element={
-                <ProtectedRoute>
-                  <CampaignDetails />
-                </ProtectedRoute>
+                <CampaignDetails />
               }
             />
             <Route
@@ -158,8 +169,9 @@ const AppContent = () => {
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </main>
-        {user && <Footer />}
+        <Footer />
       </div>
     </BrowserRouter>
   );
@@ -167,7 +179,7 @@ const AppContent = () => {
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
       <TooltipProvider>
         <Toaster />
         <Sonner />

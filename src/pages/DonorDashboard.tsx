@@ -1,244 +1,161 @@
+import WorkspaceNav from '../components/WorkspaceNav';
+import Notifications from '../components/Notifications';
 import { useState } from 'react';
-import { TrendingUp, Award, User, Bell, Settings } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Award, Bell, ChartColumn, Compass, Heart, LayoutDashboard, Newspaper, Settings, Wallet } from 'lucide-react';
+import { apiService, API_BASE_URL, type Contribution } from '../services/api';
+import { anonymousDefault } from '../services/donorPreferences';
 import { useAuth } from '../contexts/AuthContext';
+import { useSaved } from '../hooks/useSaved';
+import { useCampaigns, type Campaign } from '../contexts/CampaignContext';
+import { CampaignCard } from '../components/CampaignCard';
+import { money, sum } from '../services/donorReports';
+import { Achievements, History, Report } from './DonorReports';
+import Profile from './Profile';
+import './creator.css';
+import './donor.css';
 
-const DonorDashboard = () => {
-  const [activeTab, setActiveTab] = useState('donations');
-  const { user } = useAuth();
+const tabs={
+  overview:['Overview',LayoutDashboard], donations:['My donations',Wallet],
+  saved:['Saved campaigns',Heart], impact:['My impact',ChartColumn],
+  updates:['Campaign updates',Newspaper], badges:['Achievements',Award],
+  notifications:['Notifications',Bell], settings:['Settings',Settings]
+} as const;
+type Tab=keyof typeof tabs;
+const link=(key:Tab)=>'/donor-dashboard?tab='+key;
+const days=(c:Campaign)=>Math.ceil((Date.parse(c.endDate)-Date.now())/86400000);
+const open=(c:Campaign)=>c.status==='active' && days(c)>0 && c.currentAmount<c.goalAmount;
 
-  const tabs = [
-    { id: 'donations', label: 'My Donations', icon: User },
-    { id: 'badges', label: 'Badges & Rewards', icon: Award },
-    { id: 'impact', label: 'Impact Tracking', icon: TrendingUp },
-    { id: 'profile', label: 'Profile Settings', icon: Settings },
-  ];
-
-  const renderTabContent = () => {
-    switch (activeTab) {
-      case 'donations':
-        return <DonationsTab />;
-      case 'badges':
-        return <BadgesTab />;
-      case 'impact':
-        return <ImpactTab />;
-      case 'profile':
-        return <ProfileTab />;
-      default:
-        return <DonationsTab />;
-    }
-  };
-
-  return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <h1 className="text-4xl font-bold text-foreground">
-              Welcome back, {user?.name || user?.email?.split('@')[0] || 'user'}!
-            </h1>
-            <button 
-              className="w-10 h-10 bg-card border border-border rounded-lg flex items-center justify-center hover:bg-muted transition-colors"
-              title="View notifications"
-              aria-label="View notifications"
-            >
-              <Bell className="w-5 h-5 text-muted-foreground" />
-            </button>
-          </div>
-          <p className="text-xl text-muted-foreground">
-            Your generosity has impacted 1,250+ lives across 8 campaigns.
-          </p>
-        </div>
-
-        {/* Tab Navigation */}
-        <div className="border-b border-border mb-8">
-          <nav className="-mb-px flex space-x-8">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                  activeTab === tab.id
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
-                }`}
-              >
-                <tab.icon className="w-5 h-5" />
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        {/* Tab Content */}
-        {renderTabContent()}
-      </div>
-    </div>
-  );
-};
-
-const DonationsTab = () => (
-  <div className="space-y-6">
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-      <div className="card-elegant p-6">
-        <div className="text-2xl font-bold text-primary mb-2">₹1,25,000</div>
-        <div className="text-muted-foreground">Total Donated</div>
-      </div>
-      <div className="card-elegant p-6">
-        <div className="text-2xl font-bold text-primary mb-2">8</div>
-        <div className="text-muted-foreground">Campaigns Supported</div>
-      </div>
-      <div className="card-elegant p-6">
-        <div className="text-2xl font-bold text-primary mb-2">12</div>
-        <div className="text-muted-foreground">Day Streak</div>
-      </div>
-    </div>
-
-    <div className="card-elegant p-6">
-      <h3 className="text-xl font-semibold mb-4">Recent Donations</h3>
-      <div className="space-y-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="flex items-center space-x-4 p-4 bg-muted/30 rounded-lg">
-            <div className="w-16 h-16 rounded-lg bg-gradient-primary flex items-center justify-center text-white font-bold">
-              {i === 1 ? '🏥' : i === 2 ? '☀️' : '💧'}
-            </div>
-            <div className="flex-1">
-              <h4 className="font-medium text-foreground">
-                {i === 1 ? 'AI Healthcare App' : i === 2 ? 'Solar Learning Centers' : 'Clean Water Wells'}
-              </h4>
-              <p className="text-sm text-muted-foreground">Sep {20 - i}, 2024</p>
-              <div className="w-full mt-2">
-                <progress
-                  className="w-full h-2 rounded-full overflow-hidden bg-muted"
-                  value={85 - i * 10}
-                  max={100}
-                  aria-label="Campaign progress"
-                />
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="font-semibold text-primary">₹{25000 - i * 5000}</div>
-              <div className="text-sm text-muted-foreground">{85 - i * 10}% funded</div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  </div>
-);
-
-function BadgesTab() {
-  const badges = [
-    { name: 'Gold Supporter', desc: 'Donated ₹50,000+', earned: true, type: 'gold' },
-    { name: 'Silver Giver', desc: 'Donated ₹25,000+', earned: true, type: 'silver' },
-    { name: 'Bronze Starter', desc: 'First donation', earned: true, type: 'bronze' },
-    { name: 'Platinum Elite', desc: 'Donated ₹1,00,000+', earned: false, type: 'platinum' },
-  ];
-
-  return (
-    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-      {badges.map((badge) => (
-        <div key={badge.name} className={`card-elegant p-6 ${badge.earned ? '' : 'opacity-50'}`}>
-          <div className={`w-16 h-16 mx-auto rounded-full flex items-center justify-center text-white font-bold text-sm mb-4 ${
-            badge.type === 'gold' ? 'bg-gradient-to-r from-yellow-400 to-yellow-600' :
-            badge.type === 'silver' ? 'bg-gradient-to-r from-gray-300 to-gray-500' :
-            badge.type === 'bronze' ? 'bg-gradient-to-r from-orange-400 to-orange-600' :
-            'bg-gradient-to-r from-purple-400 to-purple-600'
-          }`}>
-            {badge.type.charAt(0).toUpperCase()}
-          </div>
-          <h4 className="font-semibold text-foreground mb-2">{badge.name}</h4>
-          <p className="text-sm text-muted-foreground">{badge.desc}</p>
-          {badge.earned && (
-            <div className="mt-4 text-xs text-green-600 font-medium">✓ Earned</div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
+function Preferences({id,creator}:{id:string;creator:boolean}) {
+  const [anonymous,setAnonymous]=useState(()=>anonymousDefault(id));
+  const [confirm,setConfirm]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [notice,setNotice]=useState('');
+  async function change(action:'become-creator'|'logout-others'){
+    setBusy(true);
+    setNotice('');
+    try {
+      const response=await fetch(API_BASE_URL+'/users/me/'+action,{
+        method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm})
+      });
+      if(!response.ok) throw new Error();
+      if(action==='become-creator') window.location.assign('/creator-dashboard');
+      else setNotice('Other sessions signed out.');
+    } catch {setNotice('Could not confirm this change. Refresh and check your account.');}
+    finally {setBusy(false);}
+  }
+  return <>
+    <section className="creator-panel space-y-4">
+      <h2>Privacy and access</h2>
+      <label className="flex gap-2 items-center"><input type="checkbox" checked={anonymous} onChange={e=>{
+        try {
+          localStorage.setItem('show-name-'+id,e.target.checked?'no':'yes');
+          setAnonymous(e.target.checked);
+          setNotice('Preference saved on this device. You can change it for each donation.');
+        } catch {setNotice('This browser could not save the preference.');}
+      }}/>Hide my name from creators by default on this device</label>
+      <button disabled={busy} onClick={()=>void change('logout-others')}>Sign out other sessions</button>
+      <p role="status">{notice}</p>
+      {creator?<Link to="/creator-dashboard">Return to fundraising →</Link>:<details>
+        <summary className="cursor-pointer">Become a creator</summary>
+        <p className="my-3">Your account will switch to creator. You keep your donations, saved campaigns and donor dashboard. Publishing requires document review.</p>
+        <label><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/> I understand this is a permanent account change.</label>
+        <button className="block mt-3" disabled={!confirm || busy} onClick={()=>void change('become-creator')}>Enable fundraising</button>
+      </details>}
+    </section>
+    <Profile/>
+  </>;
 }
 
-const ImpactTab = () => (
-  <div className="space-y-6">
-    <div className="card-elegant p-6">
-      <h3 className="text-xl font-semibold mb-4">Your Impact This Month</h3>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[
-          { label: 'Lives Impacted', value: '1,250+' },
-          { label: 'Wells Built', value: '3' },
-          { label: 'Students Helped', value: '45' },
-          { label: 'Trees Planted', value: '120' },
-        ].map((metric) => (
-          <div key={metric.label} className="text-center p-4 bg-muted/30 rounded-lg">
-            <div className="text-2xl font-bold text-primary">{metric.value}</div>
-            <div className="text-sm text-muted-foreground">{metric.label}</div>
-          </div>
-        ))}
-      </div>
+function Activity({rows,backed}:{rows:Contribution[];backed:Campaign[]}){
+  const thanks=rows.filter(r=>r.thanks);
+  return <section className="creator-panel">
+    <h2>Campaigns you supported</h2>
+    {backed.map(c=><div key={c.id} className="creator-row">
+      <div className="creator-line"><Link to={'/campaign/'+c.id}>{c.title} ↗</Link>
+        <strong>{c.status==='completed'?'Goal reached':open(c)?days(c)+' days left':'Closed'}</strong></div>
+      <progress aria-label={c.title} max={c.goalAmount} value={Math.min(c.goalAmount,c.currentAmount)}/>
+      <p>{money(c.currentAmount)} of {money(c.goalAmount)}</p>
+    </div>)}
+    {thanks.map(r=><div key={r._id} className="creator-row"><strong>Thank-you · {r.campaign?.title || 'Creator'}</strong><p>{r.thanks}</p></div>)}
+    {!backed.length && !thanks.length && <p>Track fundraising progress here after you contribute.</p>}
+  </section>;
+}
+
+function Workspace({tab,rows,id}:{tab:Tab;rows:Contribution[];id:string}){
+  const saved=useSaved();
+  const {campaigns,loadError,refreshCampaigns}=useCampaigns();
+  const ids=new Set(rows.map(r=>r.campaign?._id).filter(Boolean));
+  const bookmarks=campaigns.filter(c=>saved.items.includes(c.id));
+  const backed=campaigns.filter(c=>ids.has(c.id));
+  const ending=bookmarks.filter(c=>open(c)&&days(c)<=7).sort((a,b)=>days(a)-days(b));
+  const categories=new Set([...rows.map(r=>r.campaign?.category),...bookmarks.map(c=>c.category)]);
+  const picks=campaigns.filter(c=>open(c)&&c.creatorId!==id&&!ids.has(c.id)&&!saved.items.includes(c.id))
+    .sort((a,b)=>Number(categories.has(b.category))-Number(categories.has(a.category)) || days(a)-days(b)).slice(0,3);
+  function cards(items:Campaign[]){
+    return <div className={'fund-grid'+(items.length===1?' solo':'')}>{items.map(c=><CampaignCard key={c.id} row={c} saved={saved}/>)}</div>;
+  }
+  if(tab==='donations'||tab==='impact') return <Report key={tab} rows={rows} impact={tab==='impact'}/>;
+  if(tab==='badges') return <Achievements rows={rows}/>;
+
+  if(loadError) return <p role="alert">Campaigns unavailable. <button onClick={()=>void refreshCampaigns()}>Retry</button></p>;
+  if(tab==='saved') return <>
+    <section className="creator-panel"><h2>Saved on this device</h2>
+      <p>{bookmarks.length} available · {ending.length} closing in the next seven days</p>
+      {!bookmarks.length && <p className="mt-3">Select the heart on a campaign to save it here. <Link to="/explore">Browse campaigns →</Link></p>}
+    </section>{cards(bookmarks)}
+  </>;
+  if(tab==='updates') return <Activity rows={rows} backed={backed}/>;
+  return <>
+    <div className="creator-stats">
+      <Link to={link('impact')}><Wallet size={18}/>Total given<strong>{money(sum(rows))}</strong></Link>
+      <Link to={link('updates')}><Newspaper size={18}/>Campaigns backed<strong>{ids.size}</strong></Link>
+      <Link to={link('donations')}><Award size={18}/>Contributions<strong>{rows.length}</strong></Link>
+      <Link to={link('saved')}><Heart size={18}/>Saved campaigns<strong>{bookmarks.length}</strong></Link>
     </div>
-  </div>
-);
+    {ending.length>0 && <Link className="creator-check" to={link('notifications')}><Bell size={18}/>{ending.length} saved campaign(s) closing this week →</Link>}
+    {rows.length?<section className="creator-panel">
+      <div className="creator-line"><h2>Recent donations</h2><Link to={link('donations')}>View history →</Link></div>
+      <History rows={rows.slice(0,3)}/>
+    </section>:<div className="creator-banner"><h2>Find a cause you care about</h2>
+      <p>Save ideas for later or follow a campaign’s progress after your first contribution.</p>
+      <Link to="/explore">Explore campaigns →</Link></div>}
+    {picks.length>0 && <><div><h2 className="text-xl font-bold">Discover campaigns</h2>
+      <p>{categories.size?'Your supported and saved categories come first.':'Open campaigns with upcoming deadlines.'}</p></div>{cards(picks)}</>}
+  </>;
+}
 
-const ProfileTab = () => {
-  const { user } = useAuth();
-  const [formData, setFormData] = useState({
-    name: user?.name || '',
-    email: user?.email || ''
-  });
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    alert('Profile updated successfully!');
-  };
-  
-  return (
-    <div className="max-w-2xl">
-      <div className="card-elegant p-6">
-        <h3 className="text-xl font-semibold mb-6">Profile Information</h3>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="fullName" className="block text-sm font-medium mb-2">Full Name</label>
-            <input 
-              id="fullName"
-              type="text" 
-              value={formData.name}
-              onChange={(e) => setFormData({...formData, name: e.target.value})}
-              placeholder="Enter your full name"
-              className="w-full px-3 py-2 border border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-          <div>
-            <label htmlFor="email" className="block text-sm font-medium mb-2">Email</label>
-            <input 
-              id="email"
-              type="email" 
-              value={formData.email}
-              onChange={(e) => setFormData({...formData, email: e.target.value})}
-              placeholder="Enter your email address"
-              className="w-full px-3 py-2 border border-input rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-        <div>
-          <label className="block text-sm font-medium mb-2">Preferred Categories</label>
-          <div className="space-y-2">
-            {['Education', 'Health', 'Environment', 'Technology'].map((category) => (
-              <label key={category} className="flex items-center cursor-pointer">
-                <input 
-                  type="checkbox" 
-                  className="mr-2 rounded focus:ring-2 focus:ring-primary" 
-                  id={`category-${category.toLowerCase()}`}
-                  defaultChecked={['Education', 'Health'].includes(category)}
-                />
-                <span>{category}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-          <button type="submit" className="btn-hero">Save Changes</button>
-        </form>
+export default function DonorDashboard(){
+  const {user}=useAuth();
+  const [params]=useSearchParams();
+  const value=params.get('tab') || '';
+  const tab=Object.prototype.hasOwnProperty.call(tabs,value)?value as Tab:'overview';
+  const {refreshCampaigns,loading}=useCampaigns();
+  const {data,error,refetch,isFetching}=useQuery({queryKey:['giving',user?.id],gcTime:0,
+    enabled:!!user&&!['notifications','settings'].includes(tab),refetchInterval:30000,retry:1,queryFn:()=>apiService.contributions()});
+  if(!user) return null;
+  return <div className="dashboard creator-space donor-space"><div>
+    <header className="dash-head">
+      <div className="eyebrow">Donor workspace</div>
+      <div className="creator-line"><h1>{tab==='overview'?'Welcome, '+user.name:tabs[tab][0]}</h1>
+        <Link className="btn-hero" to="/explore"><Compass size={18}/>Explore campaigns</Link>
       </div>
+      <div className="creator-line">
+        <p>{import.meta.env.MODE==='demo'?'Practice contributions · No money transferred':'Your personal giving history'}</p>
+        {!['notifications','settings'].includes(tab) && <button className="text-primary font-semibold" disabled={isFetching || loading} onClick={()=>{void refetch();void refreshCampaigns();}}>{isFetching || loading?'Refreshing…':'Refresh'}</button>}
+      </div>
+    </header>
+    <WorkspaceNav label="Donor workspace" current={tabs[tab][0]}>
+      {(Object.keys(tabs) as Tab[]).map(k=>{
+        const [label,Icon]=tabs[k];
+        return <Link key={k} to={link(k)} aria-current={tab===k?'page':undefined}><Icon size={18}/>{label}</Link>;
+      })}
+    </WorkspaceNav>
+    <div className="dash-content creator-content">
+      {tab==='notifications'?<Notifications/>:tab==='settings'?<Preferences key={user.id} id={user.id} creator={user.role==='creator'}/>:
+        error?<p role="alert">Could not load your donations. Use Refresh to try again.</p>:
+        data?<Workspace key={user.id} tab={tab} rows={data} id={user.id}/>:<p role="status">Loading donations…</p>}
     </div>
-  );
-};
-
-export default DonorDashboard;
+  </div></div>;
+}

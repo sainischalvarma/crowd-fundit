@@ -1,286 +1,253 @@
-import { useState, useEffect } from 'react';
-import { Plus, BarChart3, Upload, FileText, Users, DollarSign, TrendingUp, Calendar } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import WorkspaceNav from '../components/WorkspaceNav';
+import Notifications from '../components/Notifications';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { BadgeCheck, Bell, ChartColumn, Heart, LayoutDashboard, Plus, Settings, Target, Users, Wallet, ArrowUpRight } from 'lucide-react';
+import { API_BASE_URL, apiService, type Campaign, type Contribution } from '../services/api';
+import { mySubmission } from '../services/verificationService';
 import { useAuth } from '../contexts/AuthContext';
 import { useCampaigns } from '../contexts/CampaignContext';
+import { useSaved } from '../hooks/useSaved';
+import VerificationPanel from '../components/VerificationModal';
+import SubmissionQueue from '../components/SubmissionQueue';
+import './creator.css';
 
-const CreatorDashboard = () => {
-  const [activeTab, setActiveTab] = useState('overview');
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const { getUserCampaigns, campaigns } = useCampaigns();
+const tabs = {
+  overview:['Overview',LayoutDashboard], campaigns:['My campaigns',Target],
+  verification:['Verification',BadgeCheck], donors:['Donors',Users],
+  finances:['Finances',Wallet], analytics:['Analytics',ChartColumn],
+  notifications:['Notifications',Bell], settings:['Settings',Settings]
+} as const;
+type Tab = keyof typeof tabs;
+type Gift = { _id:string; amount:number; campaign:string; name:string; createdAt:string; message?:string; thanks?:string };
+type Inbox = {unique:number; repeat:number; rows:Gift[]};
+const receivedUrl = API_BASE_URL+'/campaigns/received';
+const money = (value:number)=>'₹'+value.toLocaleString('en-IN');
+const date = (value:string)=>new Date(value).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+const total = (rows:{amount:number}[])=>rows.reduce((n,r)=>n+r.amount,0);
+const demo = import.meta.env.MODE==='demo';
+const link = (tab:string)=>'/creator-dashboard?tab='+tab;
 
-  // Get user's campaigns - this will update when campaigns array changes
-  const userCampaigns = getUserCampaigns(user?.id || '');
+async function load() {
+  const [campaigns, inbox, verification] = await Promise.all([
+    apiService.submissions(false),
+    fetch(receivedUrl,{credentials:'include',cache:'no-store'}).then(res=>{
+      if (!res.ok) throw new Error();
+      return res.json() as Promise<Inbox>;
+    }),
+    mySubmission().catch(()=>undefined)
+  ]);
+  return {campaigns,inbox,verification};
+}
 
-  // Calculate stats from actual campaigns
-  const totalRaised = userCampaigns.reduce((sum, campaign) => sum + campaign.currentAmount, 0);
-  const totalBackers = userCampaigns.reduce((sum, campaign) => sum + campaign.backersCount, 0);
-  const activeCampaigns = userCampaigns.filter(campaign => campaign.status === 'active').length;
-  const completedCampaigns = userCampaigns.filter(campaign => campaign.status === 'completed').length;
-  const successRate = userCampaigns.length > 0 ? Math.round((completedCampaigns / userCampaigns.length) * 100) : 0;
+function download(name:string, text:string) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff',text],{type:name.endsWith('.csv')?'text/csv':'text/plain'}));
+  a.download = name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
 
-  // Redirect to Create Campaign page when create tab is selected
-  useEffect(() => {
-    if (activeTab === 'create') {
-      navigate('/create-campaign');
-    }
-  }, [activeTab, navigate]);
+function Metrics({items}:{items:[string,string|number,string][]}) {
+  return <div className="creator-stats">{items.map(([label,value,to])=>{
+    const Icon = to in tabs ? tabs[to as Tab][1] : Heart;
+    return <Link key={label} to={link(to)}><Icon size={18}/>{label}<strong>{value}</strong></Link>;
+  })}</div>;
+}
 
-  // Log when campaigns update to verify integration
-  useEffect(() => {
-    console.log('Creator Dashboard: User campaigns updated:', userCampaigns.length);
-  }, [userCampaigns]);
+function Progress({row}:{row:Campaign}) {
+  const [notice,setNotice] = useState('');
+  const raised = row.currentAmount || row.raised || 0;
+  const goal = row.goalAmount || row.goal || 1;
+  const percent = Math.floor(100*raised/goal);
+  const url = '/campaign/'+row._id;
+  const share = location.origin+url;
+  return <article className="creator-row">
+    <div className="creator-line"><Link className="font-bold" to={url}>{row.title} ↗</Link>
+      <span>{row.status==='active' && Date.parse(row.endDate)<=Date.now()?'Ended':row.status}</span></div>
+    <progress max={100} value={Math.min(percent,100)} aria-label={row.title}/>
+    <div className="creator-line"><span>{money(raised)} of {money(goal)} · {percent}%</span><span>{row.backersCount || 0} contributions</span></div>
+    <div className="creator-line mt-3">
+      <span>{date(row.endDate)}</span>
+      <button onClick={async()=>{
+        try {await navigator.clipboard.writeText(share);setNotice('Link copied');}
+        catch {setNotice(share);}
+      }}>Copy link</button>
+      <a href={'https://wa.me/?text='+encodeURIComponent(row.title+' '+share)} target="_blank" rel="noreferrer">WhatsApp ↗</a>
+    </div><p role="status">{notice}</p>
+  </article>;
+}
 
-  const tabs = [
-    { id: 'overview', label: 'Overview', icon: BarChart3 },
-    { id: 'create', label: 'Create Campaign', icon: Plus },
-    { id: 'track', label: 'Track Progress', icon: TrendingUp },
-    { id: 'updates', label: 'Post Updates', icon: Upload },
-  ];
-
-  const renderTabContent = () => {
-    switch (activeTab) {
-      case 'overview':
-        return <OverviewTab 
-          userCampaigns={userCampaigns}
-          totalRaised={totalRaised}
-          totalBackers={totalBackers}
-          activeCampaigns={activeCampaigns}
-          successRate={successRate}
-        />;
-      case 'track':
-        return <TrackProgressTab />;
-      case 'updates':
-        return <UpdatesTab />;
-      default:
-        return <OverviewTab 
-          userCampaigns={userCampaigns}
-          totalRaised={totalRaised}
-          totalBackers={totalBackers}
-          activeCampaigns={activeCampaigns}
-          successRate={successRate}
-        />;
-    }
-  };
-
-  return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-4xl font-bold text-foreground mb-4">
-            Creator Dashboard
-          </h1>
-          <p className="text-xl text-muted-foreground">
-            Manage your campaigns, track progress, and engage with your supporters.
-          </p>
-        </div>
-
-        {/* Tab Navigation */}
-        <div className="border-b border-border mb-8">
-          <nav className="-mb-px flex space-x-8">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                  activeTab === tab.id
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
-                }`}
-              >
-                <tab.icon className="w-5 h-5" />
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        {/* Tab Content */}
-        {renderTabContent()}
+function Chart({rows,campaigns}:{rows:Gift[];campaigns:Campaign[]}) {
+  const [days,setDays] = useState(30);
+  const [id,setId] = useState('');
+  const [selected,setSelected] = useState('');
+  const today = new Date();
+  today.setUTCHours(0,0,0,0);
+  const start = today.getTime()-(days-1)*86400000;
+  const filtered = rows.filter(r=>(!id || r.campaign===id) && Date.parse(r.createdAt)>=start);
+  const buckets = new Map<string,number>();
+  for (let i=0;i<days;i++) buckets.set(new Date(start+i*86400000).toISOString().slice(0,10),0);
+  for (const r of filtered) {
+    const key = r.createdAt.slice(0,10);
+    buckets.set(key,(buckets.get(key)||0)+r.amount);
+  }
+  const peak = Math.max(1,...buckets.values());
+  const current = buckets.has(selected)?selected:today.toISOString().slice(0,10);
+  return <section className="creator-panel">
+    <div className="creator-line"><h2>Fundraising trend</h2>
+      <select aria-label="Campaign" value={id} onChange={e=>setId(e.target.value)}>
+        <option value="">All campaigns</option>
+        {campaigns.map(c=><option key={c._id} value={c._id}>{c.title}</option>)}
+      </select>
+      <select aria-label="Period" value={days} onChange={e=>setDays(Number(e.target.value))}>
+        {[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}
+      </select>
+    </div>
+    <p className="mt-4"><strong>{money(total(filtered))}</strong> · {filtered.length} contributions</p>
+    {filtered.length ? <>
+      <div className="creator-bars">{[...buckets].map(([day,n])=>
+        <button key={day} onMouseEnter={()=>setSelected(day)} onFocus={()=>setSelected(day)} onClick={()=>setSelected(day)}
+          aria-label={day+' '+money(n)}><span style={{height:Math.max(2,100*n/peak)+'%'}}/></button>)}</div>
+      <div className="creator-line"><span>{current} UTC · {money(buckets.get(current)||0)}</span>
+        <button onClick={()=>download('fundraising.csv',['Date UTC,Amount INR',...[...buckets].map(([d,n])=>d+','+n)].join('\r\n'))}>Export daily CSV</button>
       </div>
-    </div>
-  );
-};
+    </>:<p className="mt-2">No contributions during this period.</p>}
+  </section>;
+}
 
-const OverviewTab = ({ userCampaigns, totalRaised, totalBackers, activeCampaigns, successRate }: {
-  userCampaigns: any[];
-  totalRaised: number;
-  totalBackers: number;
-  activeCampaigns: number;
-  successRate: number;
-}) => (
-  <div className="space-y-8">
-    {/* Stats */}
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-      {[
-        { label: 'Active Campaigns', value: activeCampaigns.toString(), icon: FileText, change: `+${activeCampaigns}` },
-        { label: 'Total Raised', value: `$${totalRaised.toLocaleString()}`, icon: DollarSign, change: '+12%' },
-        { label: 'Total Supporters', value: totalBackers.toString(), icon: Users, change: `+${totalBackers}` },
-        { label: 'Success Rate', value: `${successRate}%`, icon: TrendingUp, change: `+${successRate}%` },
-      ].map((stat) => (
-        <div key={stat.label} className="card-elegant p-6">
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center">
-              <stat.icon className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-sm font-medium text-success">{stat.change}</span>
-          </div>
-          <div className="text-2xl font-bold text-foreground mb-1">{stat.value}</div>
-          <div className="text-sm text-muted-foreground">{stat.label}</div>
-        </div>
-      ))}
-    </div>
+function ThankYou({gift,reload}:{gift:Gift;reload:()=>void}) {
+  const [status,setStatus] = useState('');
+  if (gift.thanks) return <p>Thank-you sent · {gift.thanks}</p>;
+  return <details><summary className="cursor-pointer">Send a thank-you</summary>
+    <form onSubmit={async e=>{
+      e.preventDefault();
+      const text = new FormData(e.currentTarget).get('text');
+      setStatus('Sending…');
+      try {
+        const res = await fetch(receivedUrl+'/'+gift._id+'/thanks',{method:'POST',credentials:'include',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+        if (!res.ok) throw new Error();
+        setStatus('Sent');reload();
+      } catch {setStatus('Unable to send. Refresh to check the message.');}
+    }}>
+      <input required maxLength={300} name="text" aria-label="Thank-you message" placeholder="Write a private reply"/>
+      <button disabled={status==='Sending…'||status==='Sent'}>Send</button><span role="status">{status}</span>
+    </form>
+  </details>;
+}
 
-    {/* Active Campaigns */}
-    <div className="card-elegant p-6">
-      <h3 className="text-xl font-semibold mb-6">Your Active Campaigns</h3>
-      {userCampaigns.length === 0 ? (
-        <div className="text-center py-12">
-          <FileText className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-          <h4 className="text-lg font-medium text-foreground mb-2">No campaigns yet</h4>
-          <p className="text-muted-foreground mb-6">Create your first campaign to start raising funds for your cause.</p>
-          <button 
-            onClick={() => window.location.href = '/create-campaign'}
-            className="btn-hero inline-flex items-center space-x-2"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Your First Campaign</span>
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {userCampaigns.slice(0, 3).map((campaign) => {
-            const progress = campaign.goalAmount > 0 ? (campaign.currentAmount / campaign.goalAmount) * 100 : 0;
-            const daysLeft = Math.max(0, Math.ceil((new Date(campaign.endDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)));
-            
-            return (
-              <div key={campaign.id} className="border border-border rounded-lg p-6">
-                <div className="flex justify-between items-start mb-4">
-                  <div className="flex-1">
-                    <h4 className="text-lg font-semibold text-foreground mb-2">
-                      {campaign.title}
-                    </h4>
-                    <p className="text-muted-foreground text-sm">
-                      {campaign.shortDescription}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-2xl font-bold text-foreground">
-                      ${campaign.currentAmount.toLocaleString()}
-                    </div>
-                    <div className="text-sm text-muted-foreground">
-                      of ${campaign.goalAmount.toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="text-muted-foreground">Progress</span>
-                      <span className="text-foreground">{Math.round(progress)}%</span>
-                    </div>
-                    <div className="w-full">
-                      <progress
-                        className="w-full h-2 appearance-none"
-                        value={Math.min(progress, 100)}
-                        max={100}
-                        aria-label="Campaign progress"
-                      />
-                    </div>
-                  </div>
-                  
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      {campaign.backersCount} backers
-                    </span>
-                    <span className="text-muted-foreground">
-                      {daysLeft > 0 ? `${daysLeft} days left` : 'Campaign ended'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  </div>
-);
+function Giving({id}:{id:string}) {
+  const {campaigns} = useCampaigns();
+  const saved = useSaved();
+  const bookmarks = campaigns.filter(c=>c.creatorId!==id && saved.items.includes(c.id));
+  const {data,error} = useQuery({queryKey:['personal-giving',id],queryFn:()=>apiService.contributions(),gcTime:0,refetchInterval:30000});
+  if (!data) return <p>{error?'Unable to load your donations. Please refresh.':'Loading donations…'}</p>;
+  const supported = new Set(data.map(d=>d.campaign?._id).filter(Boolean));
+  function receipt(row:Contribution) {
+    download('contribution-'+row._id+'.txt',[
+      'CrowdFundIt · '+(demo?'Practice contribution · No payment transferred':'Contribution record'),
+      row.campaign?.title || 'Unavailable campaign',money(row.amount),row.createdAt,row.transactionId,'Not a tax receipt.'
+    ].join('\r\n'));
+  }
+  return <>
+    <Metrics items={[[demo?'Practice giving':'Total given',money(total(data)),'giving'],['Campaigns backed',supported.size,'giving'],['Contributions',data.length,'giving']]}/>
+    <Link to="/donor-dashboard" className="creator-check">Open donor dashboard for reports and achievements →</Link>
+    <section className="creator-panel"><h2>Donation history</h2>
+      {!data.length && <p className="mt-3">Your first contribution to another creator will appear here.</p>}
+      {data.map(r=><article className="creator-row" key={r._id}>
+        <div className="creator-line">{r.campaign?<Link to={'/campaign/'+r.campaign._id}>{r.campaign.title} ↗</Link>:'Unavailable campaign'}<strong>{money(r.amount)}</strong></div>
+        <div className="creator-line">{date(r.createdAt)}<button onClick={()=>receipt(r)}>Download record</button></div>
+        {r.thanks && <p>From the creator · {r.thanks}</p>}
+      </article>)}
+    </section>
+    <section className="creator-panel"><h2>Saved on this device</h2>
+      {!bookmarks.length && <p className="mt-3">Tap the heart on a campaign to save it here.</p>}
+      {bookmarks.map(c=><div className="creator-row creator-line" key={c.id}>
+        <Link to={'/campaign/'+c.id}>{c.title} ↗</Link>
+        <button onClick={()=>saved.toggle(c.id)}>Remove</button>
+      </div>)}
+    </section>
+  </>;
+}
 
-const TrackProgressTab = () => (
-  <div className="space-y-8">
-    <div className="grid md:grid-cols-2 gap-8">
-      <div className="card-elegant p-6">
-        <h3 className="text-xl font-semibold mb-4">Donation Trends</h3>
-        <div className="h-64 bg-muted/30 rounded-lg flex items-center justify-center">
-          <div className="text-center">
-            <BarChart3 className="w-12 h-12 text-primary mx-auto mb-2" />
-            <p className="text-muted-foreground">Line chart showing daily donations</p>
-          </div>
-        </div>
+function Fundraising({tab,id}:{tab:Tab;id:string}) {
+  const {data,error,refetch} = useQuery({queryKey:['fundraising',id],enabled:tab!=='verification',queryFn:load,gcTime:0,refetchInterval:30000,retry:1});
+  if (tab==='verification') return <VerificationPanel/>;
+  if (tab==='settings') return <section className="creator-panel"><h2>Account settings</h2>
+    <p className="my-4">Manage your profile and contact information.</p><Link to="/profile">Open profile →</Link></section>;
+  if (error) return <p role="alert">Unable to refresh your workspace. <button onClick={()=>void refetch()}>Try again</button></p>;
+  if (!data) return <p role="status">Loading your workspace…</p>;
+  const {campaigns,inbox,verification} = data;
+  const published = campaigns.filter(c=>['active','completed'].includes(c.status));
+  const active = published.filter(c=>c.status==='active' && Date.parse(c.endDate)>Date.now());
+  const pending = campaigns.filter(c=>c.status==='pending' && c.evidenceUntil);
+  const missing = campaigns.filter(c=>c.status==='pending' && !c.evidenceUntil);
+  const changes = campaigns.filter(c=>c.status==='rejected');
+  const status = verification === undefined ? 'unavailable' : verification?.status || 'not submitted';
+  const names = new Map(campaigns.map(c=>[c._id,c.title]));
+  const overview = tab==='overview';
+  const payments = tab==='finances';
+  const metrics = <Metrics items={[[demo?'Practice funds raised':'Funds raised',money(total(inbox.rows)),'finances'],
+    ['Active campaigns',active.length,'campaigns'],['Unique donors',inbox.unique,'donors'],['Pending review',pending.length,'campaigns']]}/>;
+  const notice = <Link to={link('verification')} className="creator-check">
+    <BadgeCheck/><span><strong>Creator verification · {status}</strong><br/>
+      {verification?.feedback || (status==='approved'?'Approved for publication under '+verification?.name+'.' : status==='pending'?'Your documents are with the review team.':status==='unavailable'?'Open verification to check your status.':'Submit your documents before publishing a campaign.')}</span><ArrowUpRight/>
+  </Link>;
+  if (tab==='donors' || payments) return <>
+    {payments ? <div className="creator-banner"><p>{demo?'Practice contributions':'Recorded contributions'}</p>
+      <h2>{money(total(inbox.rows))}</h2><p>Withdrawals and refunds are unavailable. No payout balance is calculated.</p></div> :
+      <Metrics items={[[ 'Unique donors',inbox.unique,'donors'],['Repeat donors',inbox.repeat,'donors'],['Contributions',inbox.rows.length,'donors']]}/>}
+    <section className="creator-panel"><h2>{payments?'Incoming transactions':'Supporters'}</h2>
+      {!inbox.rows.length && <p className="mt-3">No contributions received yet.</p>}
+      {inbox.rows.map(r=><article key={r._id} className="creator-row">
+        <div className="creator-line"><strong>{payments?names.get(r.campaign):r.name}</strong>{money(r.amount)}</div>
+        <p>{date(r.createdAt)} · {payments?r._id:names.get(r.campaign)}</p>
+        {!payments && <>{r.message && <p>{r.message}</p>}<ThankYou gift={r} reload={()=>void refetch()}/></>}
+      </article>)}
+    </section>
+  </>;
+  return <>
+    {overview && <>{metrics}{notice}
+      {!!missing.length && <Link className="creator-panel" to={link('campaigns')}>Evidence required for {missing.length} campaign(s) →</Link>}
+      {!!changes.length && <Link className="creator-panel" to={link('campaigns')}>Changes requested on {changes.length} submission(s) →</Link>}
+      {!campaigns.length && <div className="creator-banner"><h2>Start your first fundraiser</h2>
+        <p>Save a draft today and submit it when your story is ready.</p>
+        <Link to="/create-campaign">Create a campaign →</Link></div>}
+    </>}
+    {tab==='campaigns' && <>{notice}<SubmissionQueue onRevised={()=>void refetch()}/></>}
+    {(tab==='analytics'||(overview && !!campaigns.length)) && <Chart rows={inbox.rows} campaigns={published}/>}
+    {(!overview || !!published.length) && <section className="creator-panel">
+      <div className="creator-line"><h2>Published campaigns</h2>{overview && <Link to={link('campaigns')}>View all →</Link>}</div>
+      {!published.length && <p className="mt-3">Published campaigns will appear here.</p>}
+      {published.slice(0,overview?3:undefined).map(c=><Progress key={c._id} row={c}/>)}
+    </section>}
+  </>;
+}
+
+export default function CreatorDashboard() {
+  const {user} = useAuth();
+  const [params] = useSearchParams();
+  const key = params.get('tab') || '';
+  const giving = key==='giving';
+  const tab = Object.prototype.hasOwnProperty.call(tabs,key)?key as Tab:'overview';
+  if (!user) return null;
+  return <div className="dashboard creator-space"><div>
+    <header className="dash-head">
+      <div className="eyebrow">Creator workspace</div>
+      <div className="creator-line"><h1>{giving?'My donations':tab==='overview'?'Fundraising overview':tabs[tab][0]}</h1>
+        <Link className="btn-hero" to={giving?'/explore':'/create-campaign'}>{giving?<Heart size={17}/>:<Plus size={17}/>}{giving?'Explore campaigns':'Create campaign'}</Link>
       </div>
-
-      <div className="card-elegant p-6">
-        <h3 className="text-xl font-semibold mb-4">Donor Demographics</h3>
-        <div className="h-64 bg-muted/30 rounded-lg flex items-center justify-center">
-          <div className="text-center">
-            <Users className="w-12 h-12 text-primary mx-auto mb-2" />
-            <p className="text-muted-foreground">Pie chart showing donor age groups</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-);
-
-const UpdatesTab = () => (
-  <div className="max-w-4xl">
-    <div className="card-elegant p-8">
-      <h3 className="text-2xl font-semibold mb-6">Post Campaign Update</h3>
-      <form className="space-y-6">
-        <div>
-          <label className="block text-sm font-medium mb-2">Select Campaign</label>
-          <select className="w-full px-4 py-3 border border-input rounded-lg bg-background focus:border-primary focus:ring-2 focus:ring-primary/20" title="Select campaign to update">
-            <option>AI-Powered Healthcare Diagnosis App</option>
-            <option>Clean Water Wells in Rural Villages</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-2">Update Title</label>
-          <input 
-            type="text" 
-            placeholder="Brief title for this update"
-            className="w-full px-4 py-3 border border-input rounded-lg bg-background focus:border-primary focus:ring-2 focus:ring-primary/20"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-2">Update Content</label>
-          <textarea 
-            rows={6}
-            placeholder="Share progress, milestones, or important news with your supporters..."
-            className="w-full px-4 py-3 border border-input rounded-lg bg-background focus:border-primary focus:ring-2 focus:ring-primary/20 resize-none"
-          ></textarea>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium mb-2">Attach Files</label>
-          <div className="border-2 border-dashed border-border rounded-lg p-8 text-center">
-            <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-            <p className="text-muted-foreground">Upload receipts, photos, or documents</p>
-          </div>
-        </div>
-
-        <button type="submit" className="btn-hero">
-          Publish Update
-        </button>
-      </form>
-    </div>
-  </div>
-);
-
-export default CreatorDashboard;
+      <div className="creator-switch"><Link aria-current={!giving?'page':undefined} to={link('overview')}>Fundraising</Link>
+        <Link aria-current={giving?'page':undefined} to={link('giving')}>My donations</Link></div>
+    </header>
+    <WorkspaceNav label="Creator workspace" current={giving?'My donations':tabs[tab][0]}>
+      {(Object.keys(tabs) as Tab[]).map(k=>{
+        const [label,Icon] = tabs[k];
+        return <Link key={k} to={link(k)} aria-current={!giving && tab===k?'page':undefined}><Icon size={18}/>{label}</Link>;
+      })}
+    </WorkspaceNav>
+    <div className="dash-content creator-content">{!giving && tab==='notifications'?<Notifications/>:giving?<Giving id={user.id}/>:<Fundraising tab={tab} id={user.id}/>}</div>
+  </div></div>;
+}

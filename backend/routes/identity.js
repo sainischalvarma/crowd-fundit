@@ -1,0 +1,149 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const { rateLimit } = require('express-rate-limit');
+const { randomBytes, createHash } = require('node:crypto');
+const { parsePhoneNumberFromString } = require('libphonenumber-js/max');
+const User = require('../models/User');
+const { startSession, authorize } = require('../src/session');
+const { identityProviders } = require('../src/identity');
+
+const Challenge = mongoose.model('Challenge', new mongoose.Schema({
+  key: {type: String, required:true, unique:true},
+  token: {type:String, required:true, unique:true},
+  channel: String, target: String, proof: String, googleId: String, owner: String,
+  attempts: Number, retryAt: Date, expires: { type:Date, expires:0 }
+}));
+const token = () => randomBytes(32).toString('hex');
+const digest = value => createHash('sha256').update(value).digest('hex');
+const expires = () => new Date(Date.now()+300000);
+const valid = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const emailAddress = value => typeof value==='string' && value.length<=254 &&
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? value.trim().toLowerCase() : null;
+function normalize(channel, value) {
+  if (channel==='email') return emailAddress(value);
+  if (channel!=='sms' || typeof value!=='string' || !/^\+[1-9]\d{6,14}$/.test(value)) return null;
+  const parsed = parsePhoneNumberFromString(value);
+  return parsed?.isValid() ? parsed.number : null;
+}
+
+function identityRouter(demo, providers=identityProviders(demo)) {
+  const router = express.Router();
+  const safe = handler => (req,res) => Promise.resolve(handler(req,res)).catch(err=>{
+    res.sendStatus(err.code===11000 ? 409 : 503);
+  });
+  const limit = count => rateLimit({windowMs:900000,limit:count,standardHeaders:true,legacyHeaders:false});
+  router.use((req,res,next)=>{res.set('Cache-Control','no-store');next();});
+  router.get('/options', (req,res)=>res.json({demo, liveSms:providers.liveSms || undefined, liveEmail:providers.liveEmail || undefined, channels:providers.channels, googleClientId:providers.clientId}));
+  const deliveryLimit=limit(10);
+  const verifyLimit=limit(40);
+
+  async function send(req,res) {
+    const {channel,destination}=req.body || {};
+    const target=normalize(channel,destination);
+    if (!target) return res.sendStatus(400);
+    if (!providers.channels.includes(channel)) return res.sendStatus(503);
+    if (demo && channel==='sms' && (req.body.liveSms===true)!==Boolean(providers.liveSms)) return res.sendStatus(409);
+    if (demo && channel==='email' && (req.body.liveEmail===true)!==Boolean(providers.liveEmail)) return res.sendStatus(409);
+    if (req.user && (req.user.role==='admin' || channel!=='sms')) return res.sendStatus(403);
+    const id=token();
+    const now=new Date();
+    try {
+      await Challenge.findOneAndUpdate({ key:'otp:'+target, retryAt:{$lte:now} },
+        { $set:{ token:digest(id),channel,target,owner:req.user?.id || '',attempts:0,
+          expires:expires(),retryAt:new Date(Date.now()+60000) },$unset:{proof:1} },
+        {upsert:true});
+    } catch(error) {
+      if(error.code===11000) return res.status(429).set('Retry-After','60').end();
+      throw error;
+    }
+    const result=await providers.send(channel,target);
+    await Challenge.updateOne({token:digest(id)},{$set:{proof:result.proof}});
+    const live=channel==='sms'?providers.liveSms:providers.liveEmail;
+    res.json({challenge:id, expiresIn:300, retryAfter:60, ...(demo && !live ? {preview:result.preview}: {})});
+  }
+
+  async function finish(res, identity) {
+    const { email,phone,googleId }=identity;
+    let user=googleId ? await User.findOne({googleId}) : null;
+    if (!user) {
+      user=await User.findOne(phone ? {phone} : {email}).select('+googleId');
+      // Visible practice codes cannot establish ownership of a real Google identity.
+      if (demo && user && !googleId && user.googleId) return res.status(403).json({reason:'use_google'});
+      if (demo && user && googleId) return res.status(409).json({reason:'practice_conflict'});
+      if (user && googleId) {
+        if (user.suspended || user.role==='admin' || user.googleId) return res.sendStatus(403);
+        user=await User.findOneAndUpdate({_id:user._id,googleId:{$exists:false},role:{$ne:'admin'}},
+          {$set:{googleId}}, {returnDocument:'after'});
+        if (!user) return res.sendStatus(409);
+      }
+    }
+    if (user) {
+      if (user.suspended || user.role==='admin') return res.sendStatus(403);
+      return res.json(await startSession(res,user,false));
+    }
+    const ticket=token();
+    await Challenge.create({key:'signup:'+digest(ticket),token:digest(ticket),channel:phone?'sms':'email',
+      target:phone || email,googleId,expires:expires()});
+    res.json({ticket});
+  }
+
+  async function verify(req,res) {
+    const {challenge,code}=req.body || {};
+    if (!valid(challenge) || typeof code!=='string' || !/^\d{6}$/.test(code)) return res.sendStatus(400);
+    const filter={token:digest(challenge),owner:req.user?.id || '',proof:{$exists:true},expires:{$gt:new Date()}};
+    const row=await Challenge.findOneAndUpdate({...filter,attempts:{$lt:5}},{$inc:{attempts:1}},{returnDocument:'after'});
+    if (!row || !await providers.check(row,code)) return res.sendStatus(401);
+    // Atomically consume the proof. Keep the destination cooldown until the next send.
+    const used=await Challenge.findOneAndUpdate({...filter,expires:{$gt:new Date()}},{$unset:{proof:1}});
+    if (!used) return res.sendStatus(401);
+    if (req.user) {
+      if (row.channel!=='sms' || req.user.role==='admin') return res.sendStatus(403);
+      const updated=await User.findOneAndUpdate({_id:req.user._id,phone:{$exists:false}},
+        {$set:{phone:row.target}},{returnDocument:'after'}).select('name email phone role');
+      if (!updated) return res.sendStatus(409);
+      return res.json(updated);
+    }
+    return finish(res,row.channel==='sms'?{phone:row.target}:{email:row.target});
+  }
+  router.post('/send',deliveryLimit,safe(send));
+  router.post('/verify',verifyLimit,safe(verify));
+  router.post('/link/send',authorize(),deliveryLimit,safe(send));
+  router.post('/link/verify',authorize(),verifyLimit,safe(verify));
+  router.post('/complete',verifyLimit,safe(async(req,res)=>{
+    const {ticket,name,role,accepted}=req.body || {};
+    if (!valid(ticket) || typeof name!=='string' || !name.trim() || name.length>80 ||
+        accepted!==true || !['creator','donor'].includes(role)) return res.sendStatus(400);
+    const row=await Challenge.findOneAndDelete({key:'signup:'+digest(ticket),expires:{$gt:new Date()}});
+    if (!row) return res.sendStatus(401);
+    const contact=row.channel==='sms'?{phone:row.target}:{email:row.target};
+    if (contact.email && contact.email === (await req.app.locals.owner())?.email) return res.sendStatus(403);
+    const user=await User.create({...contact,name:name.trim(),role,googleId:row.googleId});
+    res.status(201).json(await startSession(res,user,false));
+  }));
+
+  const cookie='crowdfund_google_nonce';
+  router.post('/nonce',verifyLimit,safe(async(req,res)=>{
+    if (!providers.clientId) return res.sendStatus(503);
+    const nonce=token();
+    await Challenge.create({key:'google:'+digest(nonce),token:digest(nonce),expires:expires()});
+    res.cookie(cookie,nonce,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/api/identity',maxAge:300000});
+    res.json({nonce});
+  }));
+  router.post('/google',verifyLimit,safe(async(req,res)=>{
+    if (!providers.clientId) return res.sendStatus(503);
+    const nonce=req.headers.cookie?.split(';').map(p=>p.trim()).find(p=>p.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const credential=req.body?.credential;
+    if (!valid(nonce)||typeof credential!=='string') return res.sendStatus(400);
+    let profile;
+    try { profile=await providers.googleUser(credential); } catch { return res.sendStatus(401); }
+    const email=emailAddress(profile?.email);
+    if (!profile?.sub || !email || profile.email_verified!==true || profile.nonce!==nonce) return res.sendStatus(401);
+    if (!await Challenge.findOneAndDelete({key:'google:'+digest(nonce),expires:{$gt:new Date()}})) return res.sendStatus(401);
+    // Third-party addresses may have changed owners since Google first verified them.
+    if (!email.endsWith('@gmail.com') && !profile.hd) return res.status(403).json({reason:'use_email'});
+    return finish(res,{googleId:profile.sub,email});
+  }));
+  return router;
+}
+
+module.exports={identityRouter,Challenge};

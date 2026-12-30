@@ -1,67 +1,48 @@
-// Verification Service for campaign authenticity
-export interface VerificationDocument {
-  id: string;
-  type: 'id_proof' | 'address_proof' | 'organization_cert' | 'other';
-  fileName: string;
-  fileUrl: string;
-  uploadedAt: string;
-  status: 'pending' | 'approved' | 'rejected';
-}
+import { API_BASE_URL } from './api';
 
-export interface VerificationRequest {
-  campaignId: string;
-  creatorId: string;
-  documents: VerificationDocument[];
-  additionalInfo?: string;
+export type Kind = 'identity' | 'organization';
+export type Decision = 'approved' | 'rejected';
+export interface Submission {
+  revision: string;
+  name: string;
+  kind: Kind;
+  status: 'pending' | Decision;
   submittedAt: string;
-  status: 'pending' | 'under_review' | 'approved' | 'rejected';
-  reviewedBy?: string;
+  expiresAt?: string;
   reviewedAt?: string;
-  comments?: string;
+  feedback?: string;
+  documents: {type: 'pdf' | 'jpg'; size: number}[];
 }
 
-// Mock verification service
-export const submitVerification = async (
-  campaignId: string, 
-  creatorId: string, 
-  documents: File[], 
-  additionalInfo?: string
-): Promise<string> => {
-  // Simulate file upload and processing
-  await new Promise(resolve => setTimeout(resolve, 1500));
-  
-  const verificationId = `VER_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  
-  const verificationRequest: VerificationRequest = {
-    campaignId,
-    creatorId,
-    documents: documents.map((file, index) => ({
-      id: `DOC_${Date.now()}_${index}`,
-      type: 'id_proof',
-      fileName: file.name,
-      fileUrl: URL.createObjectURL(file),
-      uploadedAt: new Date().toISOString(),
-      status: 'pending'
-    })),
-    additionalInfo,
-    submittedAt: new Date().toISOString(),
-    status: 'pending'
-  };
-  
-  // Store verification request
-  const verifications = JSON.parse(localStorage.getItem('verifications') || '[]');
-  verifications.push({ id: verificationId, ...verificationRequest });
-  localStorage.setItem('verifications', JSON.stringify(verifications));
-  
-  return verificationId;
-};
-
-export const getVerificationStatus = (campaignId: string): VerificationRequest | null => {
-  const verifications = JSON.parse(localStorage.getItem('verifications') || '[]');
-  return verifications.find((v: any) => v.campaignId === campaignId) || null;
-};
-
-export const getAllPendingVerifications = (): VerificationRequest[] => {
-  const verifications = JSON.parse(localStorage.getItem('verifications') || '[]');
-  return verifications.filter((v: VerificationRequest) => v.status === 'pending' || v.status === 'under_review');
-};
+const base = API_BASE_URL + '/verification';
+async function call<T>(path:string, options?:RequestInit):Promise<T> {
+  const response=await fetch(base+path, {credentials:'include',cache:'no-store',...options});
+  if(!response.ok) {
+    const messages:Record<number,string>={
+      400:'Check the document selection and review details.',
+      401:'Your session expired. Please sign in again.',
+      403:'This action is unavailable for your account.',
+      409:'This submission has already changed. Refresh to check its status.',
+      413:'Each document must be 3 MB or smaller.',
+      422:'Use readable JPEG or PNG images, or non-interactive PDFs of up to 12 pages.',
+      429:'Too many requests. Please wait before trying again.',
+      503:'Private storage is unavailable. Please try again later.'
+    };
+    throw new Error(messages[response.status] || 'The server could not confirm your request. Refresh to check the current status.');
+  }
+  return response.json();
+}
+export const mySubmission=()=>call<Submission|null>('/mine');
+export const reviewQueue=()=>call<Submission[]>('/queue');
+export const documentUrl=(revision:string,index:number)=>base+'/'+encodeURIComponent(revision)+'/files/'+index;
+export function submitDocuments(kind:Kind,files:File[]) {
+  const data=new FormData();
+  data.append('kind',kind);
+  files.forEach(file=>data.append('documents',file));
+  return call<Submission>('/mine',{method:'POST',body:data});
+}
+export function review(revision:string,decision:Decision,note:string) {
+  return call<Submission>('/'+encodeURIComponent(revision)+'/review',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision,note})
+  });
+}

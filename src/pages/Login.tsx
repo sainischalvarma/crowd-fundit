@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import IdentityPanel from '../components/IdentityPanel';
+import AuthLayout from '../components/AuthLayout';
+import { useState } from 'react';
+
 import { Eye, EyeOff, Mail, Lock, ArrowRight } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -26,17 +28,10 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
-  const { login, user } = useAuth();
-  const { toast } = useToast();
-  const navigate = useNavigate();
 
-  // Redirect if user is already logged in
-  useEffect(() => {
-    if (user) {
-      navigate('/', { replace: true });
-    }
-  }, [user, navigate]);
+  const { login } = useAuth();
+  const { toast } = useToast();
+
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value, type, checked } = e.target;
@@ -52,19 +47,19 @@ const Login = () => {
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};
-    
+
     if (!formData.email) {
       newErrors.email = 'Email is required';
     } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
       newErrors.email = 'Please enter a valid email';
     }
-    
+
     if (!formData.password) {
       newErrors.password = 'Password is required';
     } else if (formData.password.length < 6) {
       newErrors.password = 'Password must be at least 6 characters';
     }
-    
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -74,16 +69,16 @@ const Login = () => {
     if (!validateForm()) return;
 
     setIsSubmitting(true);
-    
+
     try {
-      const success = await login(formData.email, formData.password);
-      
+      const success = await login(formData.email, formData.password, formData.remember);
+
       if (success) {
         toast({
           title: "Login Successful",
-          description: "Welcome back! Redirecting to your dashboard...",
+          description: "You’re signed in.",
         });
-        // Navigation will be handled by useEffect when user state changes
+
       } else {
         toast({
           title: "Login Failed", 
@@ -103,19 +98,8 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-hero flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full">
-        <div className="card-elegant p-8">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <h2 className="text-3xl font-bold text-foreground mb-2">
-              Welcome Back
-            </h2>
-            <p className="text-muted-foreground">
-              Sign in to your CrowdFundIt account
-            </p>
-          </div>
-
+    <AuthLayout>
+      <IdentityPanel>
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Email Field */}
@@ -127,7 +111,7 @@ const Login = () => {
                 <Mail className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
                 <input
                   id="email"
-                  name="email"
+                  autoComplete="email" name="email"
                   type="email"
                   value={formData.email}
                   onChange={handleInputChange}
@@ -151,7 +135,7 @@ const Login = () => {
                 <Lock className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
                 <input
                   id="password"
-                  name="password"
+                  autoComplete="current-password" name="password"
                   type={showPassword ? 'text' : 'password'}
                   value={formData.password}
                   onChange={handleInputChange}
@@ -162,6 +146,7 @@ const Login = () => {
                 />
                 <button
                   type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
                 >
@@ -173,7 +158,7 @@ const Login = () => {
               )}
             </div>
 
-            {/* Remember Me & Forgot Password */}
+            {/* Remember Me */}
             <div className="flex items-center justify-between">
               <label className="flex items-center">
                 <input
@@ -187,12 +172,7 @@ const Login = () => {
                   Remember me
                 </span>
               </label>
-              <Link
-                to="/forgot-password"
-                className="text-sm text-primary hover:text-primary-dark transition-colors"
-              >
-                Forgot password?
-              </Link>
+
             </div>
 
             {/* Submit Button */}
@@ -214,33 +194,8 @@ const Login = () => {
               )}
             </button>
           </form>
-
-          {/* Divider */}
-          <div className="my-6">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-card text-muted-foreground">
-                  Don't have an account?
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Sign Up Link */}
-          <div className="text-center">
-            <Link
-              to="/signup"
-              className="text-primary hover:text-primary-dark font-medium transition-colors"
-            >
-              Create your account →
-            </Link>
-          </div>
-        </div>
-      </div>
-    </div>
+      </IdentityPanel>
+    </AuthLayout>
   );
 };
 

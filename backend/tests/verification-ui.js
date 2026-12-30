@@ -1,0 +1,273 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+const { MongoMemoryReplSet } = require('mongodb-memory-server-core');
+const mongoose = require('mongoose');
+const { createApp } = require('../src/app');
+const sharp = require('sharp');
+
+test('mobile creator submits, revises and receives approval', async t => {
+  let db, server, browser, vite;
+  t.after(async () => {
+    await browser?.close();
+    await vite?.close();
+    server?.close();
+    await mongoose.disconnect();
+    await db?.stop();
+  });
+  db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  await mongoose.connect(db.getUri());
+  server = require('node:http').createServer();
+  server.listen(0, '127.0.0.1');
+  await require('node:events').once(server, 'listening');
+  process.chdir(require('node:path').resolve(__dirname, '../..'));
+  vite = await (await import('vite')).createServer({
+    mode: 'demo', cacheDir: 'node_modules/.vite-test',
+    server: { host: '127.0.0.1', port: 5187, proxy: {
+      '/api': 'http://127.0.0.1:' + server.address().port
+    }}
+  });
+  await vite.listen();
+  const origin = 'http://127.0.0.1:' + vite.httpServer.address().port;
+  process.env.FRONTEND_ORIGIN = origin;
+  const password = require('node:crypto').randomBytes(16).toString('hex');
+  const email = 'reviewer@example.test';
+  const hash = await require('bcryptjs').hash(password,10);
+  server.on('request', createApp({ demo: true, owner: async () => ({email,hash}) }));
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'chrome' });
+  const creator = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const admin = await browser.newPage();
+  for (const page of [creator, admin]) page.setDefaultTimeout(12000);
+  assert.equal((await creator.request.post(origin + '/api/users/register', {
+    data: { name: 'Sample Creator', role: 'creator', email: 'creator@example.test', password }
+  })).status(), 201);
+  await admin.goto(origin + '/admin-dashboard');
+  await admin.getByLabel('Admin email').fill(email);
+  await admin.getByLabel('Admin password').fill(password);
+  await admin.getByRole('button',{name:'Open admin dashboard'}).click();
+  await admin.waitForURL(origin + '/admin-dashboard');
+  await admin.getByRole('navigation',{name:'Administration'}).waitFor();
+  const click = (page, text) => page.getByText(text, { exact: true }).click();
+  const visible = (page, text) => page.getByText(text, { exact: true }).waitFor();
+  await creator.goto(origin + '/creator-dashboard');
+  await creator.locator('.creator-banner').waitFor();
+  for (const width of [390, 1024, 1536]) {
+    await creator.setViewportSize({width,height:844});
+    const box = await creator.locator('.creator-space > div').boundingBox();
+    assert.ok(box.x > 10 && Math.abs(width - 2*box.x - box.width)<2);
+    assert.ok(await creator.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await creator.setViewportSize({width:390,height:844});
+  await creator.getByRole('link',{name:'My donations',exact:true}).click();
+  await visible(creator,'Donation history');
+  await creator.locator('.workspace-toggle').click();
+  await click(creator, 'Verification');
+  const buffer = await sharp({ create: { width: 100, height: 80, channels: 3, background: '#73e5cd' } }).png().toBuffer();
+  for (const first of [true, false]) {
+    await creator.getByLabel('Choose verification documents').setInputFiles({
+      name: 'fiction.png', mimeType: 'image/png', buffer
+    });
+    await creator.getByLabel(/fictional documents/).check();
+    assert.ok(await creator.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await click(creator, first ? 'Submit for review' : 'Resubmit documents');
+    await visible(creator, 'Awaiting review');
+    if (first) {
+      await admin.goto(origin + '/admin-dashboard');
+      await click(admin, 'Creator reviews');
+    } else await click(admin, 'Refresh');
+    const link = admin.getByRole('link', { name: /Document 1/ });
+    const file = await admin.request.get(await link.getAttribute('href').then(href => new URL(href, origin).href));
+    assert.equal(file.status(), 200);
+    assert.equal((await sharp(await file.body()).metadata()).format, 'jpeg');
+    if (first) await admin.getByLabel(/Feedback for the creator/).fill('Please upload a clearer image.');
+    await admin.getByLabel(/I reviewed/).check();
+    await click(admin, first ? 'Request changes' : 'Approve documents');
+    await visible(admin, first ? 'Feedback sent. Documents removed.' : 'Review approved. Documents removed.');
+    await click(creator, 'Refresh');
+    await visible(creator, first ? 'Changes requested' : 'Documents approved');
+  }
+  await admin.setViewportSize({width:390,height:844});
+  const tab = async text => {
+    const toggle = admin.locator('.workspace-toggle');
+    if (await toggle.isVisible()) await toggle.click();
+    await admin.getByRole('navigation',{name:'Administration'}).getByText(text,{exact:true}).click();
+  };
+  await tab('Overview');
+  await admin.getByLabel('Date range').selectOption('7');
+  await admin.locator('.ops-empty').waitFor();
+  for (const width of [390, 1024, 1536, 1920]) {
+    await admin.setViewportSize({width,height:844});
+    const bounds = await admin.locator('.admin-workspace > div').boundingBox();
+    assert.ok(bounds.x > 10 && Math.abs(width - 2*bounds.x - bounds.width) < 2);
+    assert.ok(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await admin.setViewportSize({width:390,height:844});
+  for (const name of ['Campaigns','Transactions','Risk alerts']) {
+    await tab(name);
+    await visible(admin, 'No records to show.');
+  }
+  await tab('Accounts');
+  await admin.getByLabel('Search records').fill('Sample Creator');
+  await visible(admin, 'Sample Creator');
+  const download = admin.waitForEvent('download');
+  await click(admin, 'Export CSV (1)');
+  assert.equal((await download).suggestedFilename(), 'crowdfundit-accounts.csv');
+  assert.ok(await admin.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  for (const action of ['Suspend','Restore']) {
+    await click(admin, action);
+    await admin.getByLabel('Reason for access change').fill('Demo ' + action);
+    await click(admin, 'Confirm change');
+    await visible(admin, action === 'Suspend' ? 'Restore' : 'Suspend');
+    assert.equal((await creator.request.get(origin + '/api/users/me')).status(), 401);
+  }
+  await tab('Admin activity');
+  await visible(admin,'Demo Restore');
+  await visible(admin,'Demo Suspend');
+  await visible(admin,'approved');
+  assert.equal((await creator.request.post(origin+'/api/users/login',{
+    data:{email:'creator@example.test',password}
+  })).status(),200);
+  await creator.goto(origin+'/create-campaign');
+  await creator.getByPlaceholder(/compelling title/).fill('Community classroom');
+  await creator.getByPlaceholder(/Briefly describe/).fill('A community space for learners.');
+  await creator.getByLabel('Select campaign category').selectOption({index:1});
+  await creator.getByPlaceholder('10000').fill('20000');
+  await creator.locator('input[type=date]').fill(new Date(Date.now()+10*86400000).toISOString().slice(0,10));
+  await click(creator,'Next');
+  await creator.getByPlaceholder(/detailed description/).fill('Help us supply classroom desks.');
+  await click(creator,'Next');
+  await click(creator,'Next');
+  for(const [key,value] of Object.entries({city:'Pune',region:'Maharashtra',country:'India',address:'Fictional Street',
+    postal:'411001',beneficiary:'Fictional Recipient',relationship:'Sibling'})){
+    await creator.locator('input[name='+key+']').fill(value);
+  }
+  for(const name of ['photo','documents']){
+    await creator.locator('input[name='+name+']').setInputFiles({name:'fiction.png',mimeType:'image/png',buffer});
+  }
+  await click(creator,'Check location');
+  await creator.getByText(/City and region match/).waitFor();
+  await creator.getByLabel(/permission to submit/).check();
+  assert.ok(await creator.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await click(creator,'Submit for review');
+  await creator.getByText(/Evidence expires/).waitFor();
+  await tab('Notifications');
+  await admin.getByRole('link',{name:/Campaign ready for review/}).click();
+  await click(admin,'Review private evidence');
+  await admin.getByText(/Fictional Recipient/).waitFor();
+  assert.equal(await admin.getByRole('button',{name:'Approve and publish'}).isDisabled(),true);
+  await admin.getByLabel(/I reviewed this evidence/).check();
+  await visible(admin,'One file fills multiple evidence slots');
+  assert.equal(await admin.getByRole('button',{name:'Approve and publish'}).isDisabled(),true);
+  await admin.getByLabel(/I checked the flagged details/).check();
+  await click(admin,'Approve and publish');
+  await visible(admin,'Campaign published.');
+  const published=await require('../models/Campaign').findOne({title:'Community classroom'});
+  await creator.goto(origin+'/campaign/'+published.id);
+  await visible(creator,'Pune, Maharashtra');
+  assert.equal(await creator.getByText(/Fictional Recipient/).count(),0);
+  const campaign = await require('../models/Campaign').create({
+    title:'Practice library', description:'Books', goal:1000, status:'active',
+    category:'Education', creator:'other', endDate:new Date(Date.now()+86400000)
+  });
+  const donor=await browser.newPage({viewport:{width:390,height:844}});
+  donor.setDefaultTimeout(10000);
+  const credentials={email:'donor@example.test',password};
+  const signup=await donor.request.post(origin+'/api/users/register',{
+    data:{...credentials,name:'Sample Donor',role:'donor'}
+  });
+  assert.equal(signup.status(),201);
+  const original=(await signup.json())._id;
+  const other=await browser.newPage();
+  assert.equal((await other.request.post(origin+'/api/users/login',{data:credentials})).status(),200);
+  const change=origin+'/api/users/me/become-creator';
+  assert.equal((await donor.request.post(change,{data:{role:'admin'}})).status(),400);
+  assert.equal((await admin.request.post(change,{data:{confirm:true}})).status(),403);
+  await donor.goto(origin+'/donor-dashboard');
+  const donorTab=async name=>{
+    await donor.locator('.workspace-toggle').click();
+    await donor.getByRole('navigation',{name:'Donor workspace'}).getByRole('link',{name,exact:true}).click();
+    await donor.locator('.workspace-toggle[aria-expanded=false]').waitFor();
+  };
+  await donor.getByLabel('Save Practice library').click();
+  await donorTab('Saved campaigns');
+  await donor.getByLabel('Unsave Practice library').waitFor();
+  await donor.goto(origin+'/campaign/'+campaign.id);
+  await click(donor,'Back this project');
+  assert.ok(await donor.getByLabel('Hide my name from the creator').isChecked());
+  await donor.getByRole('button',{name:'₹100',exact:true}).click();
+  await click(donor,'Confirm demo contribution');
+  await visible(donor,'Contribution recorded');
+  await donor.goto(origin+'/donor-dashboard');
+  await visible(donor,'Recent donations');
+  for (const width of [360, 1024, 1536]) {
+    await donor.setViewportSize({width,height:844});
+    const box=await donor.locator('.donor-space > div').boundingBox();
+    assert.ok(box.x>10 && Math.abs(width-2*box.x-box.width)<2);
+    assert.ok(await donor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await donor.setViewportSize({width:390,height:844});
+  await donorTab('My donations');
+  await donor.getByLabel('Search donations').fill('library');
+  const csv=donor.waitForEvent('download');
+  await click(donor,'Export CSV');
+  assert.equal((await csv).suggestedFilename(),'giving-report.csv');
+  await donorTab('My impact');
+  await donor.locator('.donor-bar').click();
+  await visible(donor,'Clear Education filter ×');
+  await donorTab('Campaign updates');
+  await visible(donor,'Practice library ↗');
+  await donorTab('Notifications');
+  await visible(donor,'Messages and reminders');
+  await visible(donor,'Contribution recorded');
+  await click(donor,'Mark all as read');
+  await visible(donor,'Mark unread');
+  await donor.reload();
+  await visible(donor,'Mark unread');
+  await click(donor,'Mark unread');
+  await visible(donor,'Mark read');
+  await donor.reload();
+  await visible(donor,'Mark read');
+  await donor.getByRole('link',{name:'Notifications, 1 unread'}).click();
+  await donor.getByRole('link',{name:/Contribution recorded/}).click();
+  await visible(donor,'Donation history');
+  await donorTab('Achievements');
+  const badge=donor.waitForEvent('download');
+  await click(donor,'Download card');
+  assert.equal((await badge).suggestedFilename(),'achievement.svg');
+  await donorTab('Settings');
+  await donor.getByLabel(/Hide my name from creators/).uncheck();
+  await donor.goto(origin+'/campaign/'+campaign.id);
+  await click(donor,'Back this project');
+  assert.equal(await donor.getByLabel('Hide my name from the creator').isChecked(),false);
+  await donor.goto(origin+'/donor-dashboard?tab=settings');
+  await click(donor,'Sign out other sessions');
+  await visible(donor,'Other sessions signed out.');
+  assert.equal((await other.request.get(origin+'/api/users/me')).status(),401);
+  await click(donor,'Become a creator');
+  await donor.getByLabel(/permanent account change/).check();
+  await click(donor,'Enable fundraising');
+  await donor.waitForURL(origin+'/creator-dashboard');
+  const upgraded=await (await donor.request.get(origin+'/api/users/me')).json();
+  assert.equal(upgraded._id,original);
+  assert.equal(upgraded.role,'creator');
+  await donor.goto(origin+'/donor-dashboard?tab=donations');
+  await donor.getByRole('link',{name:/Practice library/}).waitFor();
+  await creator.goto(origin+'/campaign/'+campaign.id);
+  await click(creator,'Back this project');
+  await creator.getByRole('button',{name:'₹100',exact:true}).click();
+  await click(creator,'Confirm demo contribution');
+  await visible(creator,'Contribution recorded');
+  await creator.goto(origin+'/creator-dashboard?tab=giving');
+  await visible(creator,'Practice library ↗');
+  await creator.getByRole('link',{name:'Fundraising',exact:true}).click();
+  await creator.locator('.creator-stats').waitFor();
+  assert.equal(await creator.locator('.creator-stats strong').first().innerText(),'₹0');
+  await require('../models/Donation').create({
+    amount: 125, donor: new mongoose.Types.ObjectId(), campaign: new mongoose.Types.ObjectId(),
+    paymentMethod:'demo', transactionId:'DEMO-' + require('node:crypto').randomUUID()
+  });
+  await tab('Overview');
+  await admin.getByLabel('Date range').selectOption('7');
+  await admin.locator('.ops-bars button').first().waitFor();
+  assert.equal(await admin.locator('.ops-bars button').count(), 7);
+});

@@ -33,21 +33,11 @@ export const processPayment = async (request: PaymentRequest): Promise<PaymentRe
   // Simulate payment processing delay
   await new Promise(resolve => setTimeout(resolve, 2000));
   
-  // Mock success/failure (90% success rate)
-  const success = Math.random() > 0.1;
-  
-  if (success) {
-    return {
-      success: true,
-      transactionId: `TXN_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      receipt: `Receipt for ₹${request.amount} donation to campaign ${request.campaignId}`
-    };
-  } else {
-    return {
-      success: false,
-      error: 'Payment failed. Please try again.'
-    };
-  }
+  return {
+    success: true,
+    transactionId: 'DEMO-' + crypto.randomUUID(),
+    receipt: 'Demo contribution of ₹' + request.amount
+  };
 };
 
 // Generate payment receipt

@@ -1,24 +1,18 @@
 const mongoose = require('mongoose');
 
-const connectDB = async () => {
-  try {
-   const conn = await mongoose.connect(process.env.MONGODB_URI);
-    
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
-    console.log(`📊 Database: ${conn.connection.name}`);
-  } catch (error) {
-    console.error('❌ MongoDB connection error:', error.message);
-    process.exit(1);
-  }
-};
+async function checkDatabase(connection = mongoose.connection) {
+  if (connection.readyState !== 1) throw new Error('Database unavailable');
+  // Authentication can succeed even when the account cannot read application collections.
+  await Promise.all(['campaigns', 'users', 'sessions', 'donations', 'challenges', 'verifications', 'campaignevidence'].map(name =>
+    connection.db.collection(name).findOne({}, { projection: { _id: 1 }, maxTimeMS: 2500 })
+  ));
+}
 
-// Handle connection events
-mongoose.connection.on('disconnected', () => {
-  console.log('⚠️  MongoDB disconnected');
-});
+async function connectDB() {
+  if (!process.env.MONGODB_URI) throw new Error('Missing database configuration');
+  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+  await checkDatabase();
+  await Promise.all(mongoose.modelNames().map(name => mongoose.model(name).init()));
+}
 
-mongoose.connection.on('error', (err) => {
-  console.error('❌ MongoDB error:', err);
-});
-
-module.exports = connectDB;
+module.exports = { connectDB, checkDatabase };

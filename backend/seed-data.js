@@ -29,12 +29,6 @@ const seedData = async () => {
         email: 'creator@example.com',
         password: hashedPassword,
         role: 'creator'
-      },
-      {
-        name: 'Admin User',
-        email: 'admin@example.com',
-        password: hashedPassword,
-        role: 'admin'
       }
     ]);
 

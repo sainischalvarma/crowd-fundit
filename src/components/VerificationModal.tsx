@@ -79,6 +79,7 @@ function UploadForm({previous,done}:{previous?:Submission;done:(row:Submission)=
     if(all.length>3)return setError('Choose up to three documents.');
     if(all.some(file=>!['application/pdf','image/jpeg','image/png'].includes(file.type) ||
       file.size>3*1024*1024 || !file.size))return setError('Select non-empty PDF, JPEG or PNG files up to 3 MB each.');
+    if(import.meta.env.MODE==='hosted' && all.reduce((n,file)=>n+file.size,0)>4*1024*1024)return setError('Keep all documents under 4 MB combined.');
     setFiles(all);setError('');setConsent(false);
   }
   return <form onSubmit={async event=>{
@@ -102,7 +103,7 @@ function UploadForm({previous,done}:{previous?:Submission;done:(row:Submission)=
       <label className="file-drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();add(e.dataTransfer.files);}}>
         <UploadCloud size={30}/>
         <strong>Choose files or drop them here</strong>
-        <small>Up to 3 files · 3 MB each · PNG, JPEG or PDF (up to 12 pages)</small>
+        <small>Up to 3 files · 3 MB each {import.meta.env.MODE==='hosted' && '· 4 MB combined'} · PNG, JPEG or PDF (up to 12 pages)</small>
         <input type="file" multiple aria-label="Choose verification documents" accept="application/pdf,image/png,image/jpeg"
           onChange={e=>{add(e.target.files);e.target.value='';}}/>
       </label>

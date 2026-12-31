@@ -1,12 +1,13 @@
 {
-  "buildCommand": "npm run build -- --mode showcase",
+  "buildCommand": "if [ \"$CROWDFUNDIT_LIVE\" = true ]; then npm run build -- --mode hosted; else npm run build -- --mode showcase; fi",
   "outputDirectory": "dist",
   "devCommand": "npm run dev",
-  "installCommand": "npm install",
+  "installCommand": "npm ci && npm ci --prefix backend --omit=dev",
+  "functions": {
+    "api/server.js": { "maxDuration": 60 }
+  },
   "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
-    }
+    { "source": "/api/:path*", "destination": "/api/server" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

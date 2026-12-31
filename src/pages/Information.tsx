@@ -16,8 +16,8 @@ export default function Information({privacy=false}:{privacy?:boolean}) {
       <h2>On this device</h2>
       <p>Saved campaign IDs, comments and appearance preferences are stored in this browser. These may remain after signing out. Practice accounts, campaigns and simulated contributions remain on this computer after the server stops. Use fictional information only.</p>
     </>:<>
-      <h2>Practice only</h2>
-      <p>This version does not accept real payments or issue payouts. Practice contributions do not transfer money, reserve rewards or generate tax receipts. Use fictional account details for testing. Practice codes are shown on screen and do not establish ownership.</p>
+      <h2>Accounts and contributions</h2>
+      <p>This version does not accept real payments or issue payouts. Use your own contact information for sign-in. Keep verification codes private.</p>
       <h2>Submitting a campaign</h2>
       <p>Only submit content you have permission to share. Leave out sensitive details. Reviewers can request changes before publication. Review does not guarantee that a project will reach its goal.</p>
     </>}

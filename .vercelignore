@@ -1,6 +1,13 @@
 .env*
 **/.env*
-backend/
+backend/.env*
+backend/node_modules/
+backend/tests/
+backend/seed*.js
+backend/src/setup*.js
+backend/src/demo.js
+backend/src/practiceStore.js
+.crowdfundit-practice/
 .github/
 node_modules/
 dist/

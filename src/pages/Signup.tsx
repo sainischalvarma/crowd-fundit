@@ -291,7 +291,7 @@ const Signup = () => {
                 <span className="ml-2 text-sm text-muted-foreground">
                   I agree to the{' '}
                   <Link to="/terms" target="_blank" rel="noopener" className="text-primary hover:text-primary-dark">
-                    practice terms
+                    terms of use
                   </Link>{' '}
                   and{' '}
                   <Link to="/privacy" target="_blank" rel="noopener" className="text-primary hover:text-primary-dark">

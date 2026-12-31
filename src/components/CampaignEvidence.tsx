@@ -50,7 +50,7 @@ export function EvidenceFields(){
     {result && <p role="status">{result} The directory checks place names and postal format only. Unlisted places can still be submitted for review.</p>}
     <label>Supporting photo<input name="photo" type="file" accept="image/jpeg,image/png" required/></label>
     <label>Supporting documents<input name="documents" type="file" accept="image/jpeg,image/png,application/pdf" multiple required/></label>
-    <p>Include a photo of the project and one or two bills, estimates or letters. Use JPEG, PNG or PDF up to 12 pages, 3 MB per file. Omit IDs and bank details.</p>
+    <p>Include a photo of the project and one or two bills, estimates or letters. Use JPEG, PNG or PDF up to 12 pages, 3 MB per file. {import.meta.env.MODE==='hosted' && '4 MB combined.'} Omit IDs and bank details.</p>
     <label className="evidence-permission"><input name="consent" type="checkbox" value="yes" required/>
       I have permission to submit these details and files for review.</label>
   </fieldset>;

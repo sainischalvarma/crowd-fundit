@@ -1,6 +1,6 @@
 import defaultImage from '../assets/hero-crowdfunding.jpg';
 const configuredApi = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-export const API_BASE_URL = import.meta.env.MODE === "demo" || import.meta.env.DEV && /^http:\/\/(localhost|127\.0\.0\.1):5000\/api\/?$/.test(configuredApi)
+export const API_BASE_URL = import.meta.env.MODE === "hosted" || import.meta.env.MODE === "demo" || import.meta.env.DEV && /^http:\/\/(localhost|127\.0\.0\.1):5000\/api\/?$/.test(configuredApi)
   ? '/api' : configuredApi;
 
 function request(url: string, init?: RequestInit) {

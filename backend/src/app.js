@@ -20,6 +20,7 @@ function createApp({ demo = false, practiceKeys, readiness = checkDatabase, prov
   })) throw new Error('Configure exact frontend origins');
 
   const app = express();
+  if (process.env.VERCEL === '1') app.set('trust proxy', 1);
   app.locals.demo = demo;
   app.locals.owner = () => owner(demo);
   app.use(helmet({ strictTransportSecurity: production ? undefined : false }));

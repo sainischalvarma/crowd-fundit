@@ -5,8 +5,11 @@ export const evidenceUrl = (id:string)=>API_BASE_URL+'/evidence/'+id;
 export function validateEvidence(data:FormData) {
   const docs=data.getAll('documents');
   if(docs.length>2) return 'Choose up to two documents.';
+  let bytes=0;
   for(const file of [data.get('photo'),...docs]){
     if(!(file instanceof File)|| !file.size || file.size>3*1024*1024) return 'Each file must be nonempty and at most 3 MB.';
+    bytes+=file.size;
+    if(import.meta.env.MODE==='hosted' && bytes>4*1024*1024) return 'Keep all evidence files under 4 MB combined.';
     const allowed=file===data.get('photo')?['image/png','image/jpeg']:['image/png','image/jpeg','application/pdf'];
     if(!allowed.includes(file.type)) return 'Use JPEG or PNG photos and PDF, JPEG or PNG documents.';
   }

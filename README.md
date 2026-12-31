@@ -183,4 +183,10 @@ Use only fictional records. The local database runs without MongoDB authenticati
 
 Vercel builds the frontend with `npm run build -- --mode showcase`. This public version uses a fictional campaign and a screenshot tour under `/product-tour`. Sign-in, uploads and payments are disabled. The local demo remains separate. Keep all credentials, practice data and private submissions out of Git and Vercel uploads.
 
-To switch to a connected deployment, first provision the production API and database, configure the exact HTTPS frontend origin and production secrets on the backend, then set VITE_API_URL to the public HTTPS API URL including /api and change the Vercel build command to npm run build. Verify cross-origin session cookies, private uploads and access controls before accepting submissions.
+## Hosted API
+
+The Vercel function in `api/server.js` serves the same-origin `/api` routes. Set the exact HTTPS site origin in `FRONTEND_ORIGIN`, a dedicated production MongoDB replica set connection in `MONGODB_URI`, and a stable independent 32-byte hexadecimal `VERIFICATION_KEY_HEX` in production settings. Use a database user with readWrite scoped to the application database. Configure the owner and identity provider variables described in backend/.env.example. Keep server credentials out of VITE variables and source control.
+
+Deploy without `CROWDFUNDIT_LIVE` first. Check `/api/health/live` for function availability and `/api/health/ready` for database and index initialization. When ready, set `CROWDFUNDIT_LIVE=true` and redeploy. This activates both hosted mode and API access. Verify sign-in, session cookies, dashboard access, provider delivery and document handling. The hosted frontend caps combined attachments at 4 MB. Contributions remain disabled.
+
+For a rollback, remove the live flag and redeploy. Do not replace the document encryption key while pending files depend on it.

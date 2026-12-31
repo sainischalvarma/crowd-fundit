@@ -10,7 +10,7 @@ async function checkDatabase(connection = mongoose.connection) {
 
 async function connectDB() {
   if (!process.env.MONGODB_URI) throw new Error('Missing database configuration');
-  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+  await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 6000, maxPoolSize: 8, maxIdleTimeMS: 60000 });
   await checkDatabase();
   await Promise.all(mongoose.modelNames().map(name => mongoose.model(name).init()));
 }

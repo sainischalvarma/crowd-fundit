@@ -27,7 +27,7 @@ export interface Campaign {
   imageUrl?: string;
   endDate: string;
   note?: string;
-  status: 'pending' | 'rejected' | 'active' | 'completed' | 'cancelled';
+  status: 'pending' | 'rejected' | 'paused' | 'active' | 'completed' | 'cancelled';
   createdAt?: string;
   dateCreated?: string;
   updatedAt?: string;

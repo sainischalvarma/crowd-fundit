@@ -643,3 +643,90 @@ test('inbox is account-scoped, hides private evidence and persists read status',
   assert.ok(creatorRows.some(r=>r.title==='Campaign published'));
   assert.doesNotMatch(JSON.stringify(creatorRows),/donor@example|Private Street|Sample Recipient/);
 });
+
+const opsGet=(path,cookie=admin)=>fetch(new URL('/api/'+path,url),{headers:{cookie}});
+test('owner detail, health, audit and settings endpoints keep private fields restricted',async()=>{
+  const id=(await (await opsGet('users/me',donor)).json())._id;
+  for(const path of ['admin/people/'+id,'admin/security','admin/health','admin/settings','admin/projects/'+id]){
+    assert.equal((await opsGet(path,donor)).status,403);
+    assert.equal((await opsGet(path,'')).status,401);
+  }
+  const target='/../admin/people/'+id;
+  const payload={action:'note',reason:'Owner only test note'};
+  assert.equal((await post(target,payload,creator)).status,403);
+  assert.equal((await post(target,payload,admin)).status,204);
+  const profile=await (await opsGet('admin/people/'+id)).json();
+  assert.equal(profile.notes[0].reason,payload.reason);
+  assert.doesNotMatch(JSON.stringify(profile),/"password"|digest|ownerStamp|fingerprint|googleId|sessionVersion|"factor"/);
+  assert.doesNotMatch(await (await opsGet('notifications',donor)).text(),/Owner only test note/);
+  assert.equal((await (await opsGet('admin/health')).json()).ready,true);
+  const activity=await (await opsGet('admin/activity')).json();
+  assert.ok(activity.rows.some(r=>r.target==='Campaign evidence'));
+  assert.ok(activity.rows.some(r=>r.target==='Creator document'));
+  assert.doesNotMatch(await (await opsGet('admin/security')).text(),/backup|fingerprint|secret/);
+});
+
+test('reports are private, replies notify the requester and stale actions fail',async()=>{
+  const path=await create();
+  const campaign=path.slice(1);
+  const body={subject:'Suspicious image',message:'Please investigate',campaign};
+  const result=await post('/../support',body,donor);
+  assert.equal(result.status,201);
+  const {id}=await result.json();
+  assert.equal((await post('/../support',body,donor)).status,409);
+  assert.equal((await (await opsGet('support',creator)).json()).rows.length,0);
+  assert.equal((await (await opsGet('support?kind=reports')).json()).rows[0].campaign.title,'Books');
+  assert.equal((await (await opsGet('support?kind=support')).json()).rows.length,0);
+  const reply={version:0,message:'Owner response',priority:'Urgent',status:'Resolved'};
+  assert.equal((await post('/../support/'+id,reply,creator)).status,409);
+  assert.equal((await post('/../support/'+id,reply,admin)).status,204);
+  assert.equal((await post('/../support/'+id,reply,admin)).status,409);
+  assert.match(await (await opsGet('notifications',donor)).text(),/Support replied/);
+  assert.equal((await post('/../support/'+id,{...reply,version:1},donor)).status,204);
+  assert.equal((await (await opsGet('support',donor)).json()).rows[0].status,'Open');
+  const action=(name,cookie=admin)=>post('/../admin/projects/'+campaign,{action:name,reason:'Testing'},cookie);
+  assert.equal((await action('pause',creator)).status,403);
+  assert.equal((await action('feature')).status,204);
+  assert.equal((await (await fetch(url+path)).json()).featured,true);
+  assert.equal((await action('investigate')).status,204);
+  assert.equal((await action('pause')).status,204);
+  assert.equal((await action('pause')).status,409);
+  assert.equal((await fetch(url+path)).status,404);
+  assert.equal((await post(path+'/donate',{amount:1})).status,409);
+  assert.equal((await action('resume')).status,204);
+  const publicRow=await (await fetch(url+path)).json();
+  assert.equal(publicRow.featured,false);
+  assert.equal(publicRow.reviews,undefined);
+  assert.equal(publicRow.notes,undefined);
+});
+
+test('platform revision enforces registration, maintenance, categories and contribution rules',async t=>{
+  const project=await create();
+  const base=await (await opsGet('admin/settings')).json();
+  const save=(settings,cookie=admin)=>post('/../admin/settings',settings,cookie);
+  const custom={...base,minimum:50,maxDays:10,categories:['Education'],registration:false,announcement:'Testing'};
+  assert.equal((await save(custom,creator)).status,403);
+  assert.equal((await save({...custom,categories:[]})).status,400);
+  assert.equal((await save(custom)).status,200);
+  assert.equal((await save(custom)).status,409);
+  const publicConfig=await (await opsGet('config','')).json();
+  assert.equal(publicConfig.announcement,'Testing');
+  assert.equal(publicConfig.emailFooter,undefined);
+  // The login throttling test intentionally exhausts the original instance.
+  const instance=createApp({demo:true}).listen(0,'127.0.0.1');
+  t.after(()=>instance.close());
+  await require('node:events').once(instance,'listening');
+  for(const route of ['users/register','identity/complete']){
+    const result=await fetch('http://127.0.0.1:'+instance.address().port+'/api/'+route,{method:'POST'});
+    assert.equal(result.status,403);
+  }
+  assert.equal((await post(project+'/donate',{amount:5})).status,400);
+  const submission={title:'Blocked',description:'Test',goal:500,endDate:new Date(Date.now()+86400000),category:'Health'};
+  assert.equal((await post('/',submission,creator)).status,400);
+  assert.equal((await save({...custom,version:1,maintenance:true})).status,200);
+  assert.equal((await post('/',submission,creator)).status,503);
+  assert.equal((await save({...custom,version:2,donationsPaused:true})).status,200);
+  assert.equal((await post(project+'/donate',{amount:60})).status,503);
+  assert.equal((await save({...base,version:3})).status,200);
+  assert.equal((await post(project+'/donate',{amount:60})).status,200);
+});

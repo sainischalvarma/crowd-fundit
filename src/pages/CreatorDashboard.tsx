@@ -209,6 +209,9 @@ function Fundraising({tab,id}:{tab:Tab;id:string}) {
     </section>
   </>;
   return <>
+    {campaigns.filter(c=>c.status==='paused').map(c=><section className="creator-panel" key={c._id}>
+      <h2>Paused · {c.title}</h2><p>{c.note}</p><Link to="/support">Contact support →</Link>
+    </section>)}
     {overview && <>{metrics}{notice}
       {!!missing.length && <Link className="creator-panel" to={link('campaigns')}>Evidence required for {missing.length} campaign(s) →</Link>}
       {!!changes.length && <Link className="creator-panel" to={link('campaigns')}>Changes requested on {changes.length} submission(s) →</Link>}

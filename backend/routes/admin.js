@@ -7,6 +7,8 @@ const Verification = require('../models/Verification');
 const { authorize } = require('../src/session');
 
 router.use(authorize('admin'));
+const {Audit,Ticket}=require('../src/operations');
+router.use(require('./operations'));
 const day = 86400000;
 const safe = fn => (req, res, next) => fn(req, res).catch(next);
 
@@ -40,7 +42,7 @@ function history(model, field, target, action, since) {
 
 router.get('/:view', safe(async (req, res) => {
   const days = Number(req.query.days || 30);
-  if (![7, 30, 90].includes(days)) return res.sendStatus(400);
+  if (![7, 30, 90, 365].includes(days)) return res.sendStatus(400);
   const now = new Date();
   const since = new Date(Math.floor(now.getTime() / day) * day - (days - 1) * day);
   const period = { createdAt: { $gte: since, $lte: now } };
@@ -64,13 +66,26 @@ router.get('/:view', safe(async (req, res) => {
         const item = series.find(x => x._id === date);
         return { date, amount: item?.amount || 0, count: item?.count || 0 };
       });
-      return res.json({ accounts, creators, active, submissions, reviews, daily, demo: req.app.locals.demo });
+      const [donors,completed,open,reported,todayUsers,previous,locations,groups,joins,raised]=await Promise.all([
+        User.countDocuments({role:'donor'}), Campaign.countDocuments({status:'completed'}),
+        Ticket.countDocuments({status:{$ne:'Resolved'},campaign:{$exists:false}}),
+        Ticket.countDocuments({status:{$ne:'Resolved'},campaign:{$exists:true}}),
+        User.countDocuments(period),User.countDocuments({createdAt:{$gte:new Date(+since-days*day),$lt:since}}),
+        Campaign.aggregate([{$match:{status:{$in:['active','completed']},location:{$type:'string'}}},
+          {$group:{_id:'$location',count:{$sum:1}}},{$sort:{count:-1}},{$limit:6}]),
+        Campaign.aggregate([{$match:period},{$group:{_id:'$category',count:{$sum:1}}},{$sort:{count:-1}},{$limit:6}]),
+        User.aggregate([{$match:period},{$group:{_id:{$dateToString:{format:'%Y-%m-%d',date:'$createdAt'}},count:{$sum:1}}}]),
+        Donation.aggregate([{$match:{paymentMethod:contributions.paymentMethod}},{$group:{_id:null,total:{$sum:'$amount'}}}])
+      ]);
+      const signups=new Map(joins.map(row=>[row._id,row.count]));
+      for(const item of daily) item.joins=signups.get(item.date)||0;
+      return res.json({donors,completed,open,reported,newUsers:todayUsers,previous,locations,groups,raised:raised[0]?.total||0, accounts, creators, active, submissions, reviews, daily, demo: req.app.locals.demo });
     }
     case 'accounts':
       rows = await latest(User.find().select('name email phone role suspended createdAt'));
       break;
     case 'campaigns':
-      rows = await latest(Campaign.find().select('title creatorName status goal currentAmount endDate'));
+      rows = await latest(Campaign.find().select('title creatorName status goal currentAmount endDate featured category'));
       break;
     case 'transactions':
       rows = await latest(Donation.find(contributions).select('createdAt transactionId amount paymentMethod campaign donor'));
@@ -85,9 +100,20 @@ router.get('/:view', safe(async (req, res) => {
         { $project: { _id: 0, donor: '$_id.donor', hour: '$_id.hour', count: 1, total: 1, largest: 1 } },
         { $sort: { hour: -1 } }, { $limit: 501 }
       ]);
+      rows=rows.map(row=>({...row,level:row.largest>=100000?'High':'Review',signal:'Contribution pattern'}));
+      // A shared browser family and network can also represent a household or campus.
+      const linked=await require('../src/security').Activity.aggregate([
+        {$match:{at:{$gte:since},fingerprint:{$type:'string'},action:/^Signed in/}},
+        {$group:{_id:{network:'$fingerprint',hour:{$dateTrunc:{date:'$at',unit:'hour'}}},users:{$addToSet:'$user'}}},
+        {$match:{'users.3':{$exists:true}}},{$sort:{'_id.hour':-1}},{$limit:100},
+        {$project:{_id:0,hour:'$_id.hour',donor:'$users',count:{$size:'$users'}}},{$unwind:'$donor'},{$limit:501}
+      ]);
+      rows.push(...linked.map(row=>({...row,signal:'Accounts on shared browser and network',level:'Review'})));
+      rows.sort((a,b)=>b.hour-a.hour);
       break;
     case 'activity':
       rows = (await Promise.all([
+        Audit.find({date:{$gte:since}}).select('-_id -__v').sort({date:-1}).limit(501).lean(),
         history(User, 'moderation', 'Account', 'action', since),
         history(Campaign, 'reviews', 'Campaign', 'decision', since),
         history(Verification, 'decisions', 'Verification', 'status', since)

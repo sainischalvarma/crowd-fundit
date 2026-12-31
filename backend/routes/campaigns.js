@@ -12,6 +12,7 @@ function owned(req) {
   return filter;
 }
 const router = express.Router();
+const {policy}=require('../src/operations');
 const published = { status: { $in: ['active', 'completed'] } };
 router.param('id', (req, res, next, value) => {
   if (!/^[a-f0-9]{24}$/i.test(value)) return res.sendStatus(400);
@@ -125,7 +126,7 @@ async function withVerification(campaigns) {
 // Get all campaigns
 router.get('/', async (req, res) => {
   try {
-    const campaigns = await Campaign.find(published).sort({ createdAt: -1 });
+    const campaigns = await Campaign.find(published).sort({ featured:-1, createdAt: -1 });
     res.json(await withVerification(campaigns));
   } catch (error) {
     res.status(500).json({ error: 'Campaign request failed' });
@@ -144,9 +145,10 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create new campaign
-router.post('/', authorize('creator'), async (req, res) => {
+router.post('/', authorize('creator'), policy, async (req, res) => {
   try {
     const { title, description, shortDescription, goal, category, endDate, image, images, tags, rewards } = req.body;
+    if(!req.policy.categories.includes(category) || Date.parse(endDate)>Date.now()+req.policy.maxDays*86400000) return res.sendStatus(400);
     if (!Number.isSafeInteger(goal) || goal <= 0 || !(new Date(endDate) > new Date())) return res.sendStatus(400);
     if (![title, description, category].every(value => typeof value === 'string' && value.trim()) ||
         title.length > 160 || description.length > 20000 || category.length > 80) return res.sendStatus(400);
@@ -163,14 +165,16 @@ router.post('/', authorize('creator'), async (req, res) => {
 });
 
 // Update campaign
-router.put('/:id', manage, async (req, res) => {
+router.put('/:id', manage, policy, async (req, res) => {
   try {
     const data = {};
     for (const field of ['title', 'description', 'shortDescription', 'category', 'image']) {
       if (typeof req.body?.[field] === 'string') data[field] = req.body[field];
     }
+    if(data.category!==undefined && !req.policy.categories.includes(data.category)) return res.sendStatus(400);
     if (req.body?.endDate !== undefined) {
       if (typeof req.body.endDate !== 'string' || !(Date.parse(req.body.endDate)>Date.now())) return res.sendStatus(400);
+      if(Date.parse(req.body.endDate)>Date.now()+req.policy.maxDays*86400000) return res.sendStatus(400);
       data.endDate = req.body.endDate;
     }
     if (!Object.keys(data).length) return res.sendStatus(400);
@@ -203,14 +207,14 @@ router.delete('/:id', manage, async (req, res) => {
 });
 
 // A single conditional write keeps simultaneous demo contributions in sync.
-router.post('/:id/donate', authorize('creator','donor'), async (req, res) => {
-  if (!req.app.locals.demo) return res.status(503).json({ error: 'Contributions are disabled' });
+router.post('/:id/donate', authorize('creator','donor'), policy, async (req, res) => {
+  if (!req.app.locals.demo || req.policy.donationsPaused) return res.status(503).json({ error: 'Contributions are disabled' });
   const { amount, transactionId, anonymous = true, message = '' } = req.body || {};
   if (typeof anonymous !== 'boolean' || typeof message !== 'string' || message.length > 300) return res.sendStatus(400);
   if (typeof transactionId !== 'string' || !/^DEMO-[a-f0-9-]{36}$/i.test(transactionId)) {
     return res.sendStatus(400);
   }
-  if (!Number.isSafeInteger(amount) || amount <= 0 || !/^[a-f0-9]{24}$/i.test(req.params.id)) {
+  if (!Number.isSafeInteger(amount) || amount < req.policy.minimum || !/^[a-f0-9]{24}$/i.test(req.params.id)) {
     return res.status(400).json({ error: 'Invalid campaign or whole-rupee amount' });
   }
   const goal = { $ifNull: ['$goalAmount', '$goal'] };

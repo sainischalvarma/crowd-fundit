@@ -1,3 +1,4 @@
+import { usePlatform } from '../services/operations';
 import { EvidenceFields } from '../components/CampaignEvidence';
 import { uploadEvidence, validateEvidence } from '../services/evidence';
 import './creation.css';
@@ -80,7 +81,8 @@ const CreateCampaign: React.FC = () => {
     { number: 4, title: 'Review', description: 'Check and submit' }
   ];
 
-  const categories = [
+  const site=usePlatform();
+  const categories = site?.categories ?? [
     'Education', 'Health', 'Environment', 'Community', 'Technology', 'Arts', 'Film', 'Music', 'Games', 'Publishing',
     'Food', 'Crafts', 'Fashion', 'Theater', 'Comics', 'Dance',
     'Photography', 'Journalism', 'Design', 'Architecture'
@@ -103,6 +105,8 @@ const CreateCampaign: React.FC = () => {
     if (currentStep===1) {
       if (!title.trim() || title.length>160) return report('Enter a title of up to 160 characters.');
       if (!shortDescription.trim()) return report('Add a short description.');
+      if(site?.maintenance) return report('Campaign submissions are paused during maintenance.');
+      if(site && Date.parse(endDate)>Date.now()+site.maxDays*86400000) return report('Choose a deadline within '+site.maxDays+' days.');
       if (!category) return report('Choose a campaign category.');
       if (!validAmount(goalAmount)) return report('Enter a positive goal in whole rupees.');
       if (!(new Date(endDate)>new Date())) return report('Choose a future date for the campaign deadline.');

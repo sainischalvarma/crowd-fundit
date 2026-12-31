@@ -57,7 +57,7 @@ function validCredentials(email, password) {
     typeof password === 'string' && password.length > 0 && Buffer.byteLength(password) <= 72;
 }
 
-router.post('/register', async (req, res) => {
+router.post('/register', require('../src/operations').policy, async (req, res) => {
   const { name, email, password, role } = req.body || {};
   if (!validCredentials(email, password) || !strong(password) ||
       typeof name !== 'string' || !name.trim() || !['donor', 'creator'].includes(role)) {

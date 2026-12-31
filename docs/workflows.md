@@ -57,3 +57,25 @@ Flags need explicit acknowledgement before approval, and a changed screening res
 ### In-app notifications
 
 Open the bell after signing in. The inbox shows up to 50 recent updates from the account's current activity and refreshes every 30 seconds while the app is open. The admin inbox lists outstanding review requests. These disappear after review or expiry. The donor and creator inboxes include giving updates, and creators also see fundraising and verification events. Marking messages as read or unread updates the signed-in account. Saved campaign reminders are device-local and separate from the unread count. This feature does not send email, SMS or browser push messages.
+
+## Owner dashboard
+
+Sign in at /admin. Only the configured owner can access the management endpoints. Open /admin-dashboard to review the operational queues. Analytics use UTC calendar days. The date selector changes the contributions and signup periods. Active campaigns, published locations, queue counts and all-time values are separate totals. Donor and creator counts represent account roles. Creators may also donate.
+
+### Review and moderation
+
+- Choose Accounts → Inspect to see recent sessions, activity, projects, contributions and document decisions. Verification dates appear after a supported live proof. Older records can lack timestamps. Owner notes are private. Revoking sessions also invalidates outstanding login proofs tied to the old session version.
+- Use Campaigns → Inspect to add a private note, change homepage priority or pause and resume an active campaign. Pausing removes the public listing and blocks new contributions. A pause does not extend the deadline. Resume requires an unexpired campaign. Public lists prioritize featured projects, and the homepage displays at most three. Suspension of a user is separate from campaign moderation.
+- The creator review queue compares normalized documents in pending submissions using keyed fingerprints. A match is a prompt for human review. The check does not prove identity. Decisions clear stored files and creator file fingerprints. Audit events for document access record the reference, time and reviewer. Never put document numbers, payment credentials or copies of documents in a ticket, reason or note.
+- Risk alerts combine donation thresholds with a browser and network signal for four or more accounts in one UTC hour. Shared Wi-Fi and standard devices can generate legitimate matches. Review related records before intervening. No automatic suspensions occur.
+- Admin activity combines moderation, document access, investigation notes, support decisions and settings changes. Table filtering and CSV export cover up to 500 recent entries. This is application history and cannot substitute for a separate tamper-resistant audit archive.
+
+### Help centre
+
+Signed-in users can open /support or report a published campaign from its detail page. Each requester sees only their own conversations. Owners review general questions in Support inbox and campaign concerns in Reported campaigns. Every reply is visible to the requester. Use private investigation notes for internal commentary. Owner replies set priority and status. A follow-up from the requester reopens the case. Threads allow up to 100 messages. Notifications appear in the application.
+
+### Platform controls
+
+Changes require confirmation and use a revision check to prevent overwriting newer settings. An empty banner hides the announcement. The footer applies to direct verification emails. Code text and expiry instructions remain fixed. Disabling registration retains existing sign-in access. Maintenance pauses registration, campaign submissions, revisions, evidence uploads and practice contributions. Reading, owner administration and support remain available. The emergency donation switch cannot enable real payments.
+
+System health checks database access and reports configured authentication services. It does not send messages or validate delivery. Run npm test from the backend directory for API checks. Run npm run test:verification-ui there with Chrome installed to exercise the owner dashboard using fictional data.

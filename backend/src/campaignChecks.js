@@ -46,7 +46,7 @@ async function screen(row,session=null){
   if(!campaign) throw new Error('Campaign unavailable');
   const keys=textKeys(campaign);
   const signals=[];
-  const similar=await Campaign.find({_id:{$ne:row.campaign},status:{$in:['pending','active','completed']},
+  const similar=await Campaign.find({_id:{$ne:row.campaign},status:{$in:['pending','active','paused','completed']},
     $or:[{titleKey:keys.titleKey},{storyKey:keys.storyKey}]})
     .select('title creator goal +titleKey +storyKey').sort({_id:1}).limit(10).session(session).lean();
   for(const other of similar){

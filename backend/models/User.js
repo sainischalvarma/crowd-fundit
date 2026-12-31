@@ -4,6 +4,7 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, unique: true, sparse: true, required() { return !this.phone; } },
   phone: { type: String, unique: true, sparse: true },
+  emailVerifiedAt: {type:Date,select:false}, phoneVerifiedAt: {type:Date,select:false},
   googleId: { type: String, unique: true, sparse: true, select: false },
   password: { type: String, required() { return this.role === 'admin'; } },
   role: { type: String, enum: ['donor', 'creator', 'admin'], default: 'donor' },

@@ -19,6 +19,15 @@ async function events(req) {
   function add(key,at,category,title,body,to) {
     if(at) result.set(key,{id:key,at,category,title,body,to});
   }
+  const owner=role==='admin';
+  const cases=await require('../src/operations').Ticket.find(owner?{}:{requester:id})
+    .sort({updatedAt:-1}).limit(20).slice('messages',-1).lean();
+  for(const ticket of cases){
+    const last=ticket.messages.at(-1);
+    if(last && last.owner!==owner) add('case-'+last._id,last.at,'Account',
+      owner?(ticket.campaign?'Campaign reported':'Support request'):'Support replied',
+      ticket.subject,owner?workspace('admin',ticket.campaign?'reports':'support'):'/support');
+  }
   const alerts = await require('../src/security').Activity.find({user:id,alert:true}).sort({at:-1}).limit(10);
   for(const row of alerts) add('security-'+row.id,row.at,'Account',row.action,row.device,'/security');
   const now = new Date();
@@ -72,7 +81,7 @@ async function events(req) {
           else add('missing-'+c._id+'-'+c.updatedAt.getTime(),c.updatedAt,'Reviews','Campaign evidence required',c.title,to);
         }
         for(const review of c.reviews || []) add('review-'+review._id,review.at,'Reviews',
-          review.decision==='approve'?'Campaign published':'Campaign changes requested',c.title,to);
+          ({approve:'Campaign published',pause:'Campaign paused',resume:'Campaign resumed',feature:'Campaign featured',unfeature:'Campaign removed from spotlight'})[review.decision]||'Campaign changes requested',c.title,to);
         if(c.status==='completed') add('goal-'+c._id,c.updatedAt,'Fundraising','Your campaign reached its goal',c.title,to);
       }
       if(verification?.status==='pending') add('pending-'+verification.revision,verification.submittedAt,

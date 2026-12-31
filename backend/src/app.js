@@ -36,7 +36,14 @@ function createApp({ demo = false, practiceKeys, readiness = checkDatabase, prov
       res.status(503).json({ status: 'unavailable' });
     }
   });
-  app.get('/api/config', (req, res) => res.json({ contributions: demo ? 'demo' : 'disabled' }));
+  app.locals.readiness=readiness;
+  app.get('/api/config', async (req,res,next)=>{
+    try {
+      const {maintenance,registration,announcement,minimum,maxDays,categories,donationsPaused}=await require('./operations').settings();
+      res.set('Cache-Control','no-store').json({maintenance,registration,announcement,minimum,maxDays,categories,
+        contributions:demo && !maintenance && !donationsPaused?'demo':'disabled'});
+    } catch(error){next(error);}
+  });
   app.use((req, res, next) => {
     if (!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers.origin &&
         !origins.includes(req.headers.origin)) return res.sendStatus(403);
@@ -47,7 +54,8 @@ function createApp({ demo = false, practiceKeys, readiness = checkDatabase, prov
     legacyHeaders: false, skipSuccessfulRequests: true
   }));
   app.use('/api/notifications',express.json({limit:'8kb'}),require('../routes/notifications'));
-  app.use('/api/admin', express.json({limit:'4kb'}), require('../routes/admin'));
+  app.use('/api/support',express.json({limit:'8kb'}),require('../routes/support'));
+  app.use('/api/admin', express.json({limit:'12kb'}), require('../routes/admin'));
   app.use('/api/evidence', require('../routes/evidence').evidenceRouter(demo,practiceKeys?.evidence));
   app.use('/api/campaigns', express.json({ limit: '3mb' }), campaignRoutes);
   app.use('/api/verification',express.json({limit:'4kb'}),verificationRouter(demo,practiceKeys?.verification));

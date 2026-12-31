@@ -135,6 +135,8 @@ function ReviewCard({row,done}:{row:Submission;done:(decision:string)=>void}) {
   }
   return <article className="review-files">
     <h3>{row.name}</h3>
+    {row.creator && <a className="text-primary font-semibold" href={'/admin-dashboard?tab=accounts&id='+row.creator}>Inspect creator history →</a>}
+    {row.duplicate && <p className="form-error">A file appears more than once in pending documents. Check the original before deciding.</p>}
     <p>{labels[row.kind]} · Submitted {formatDate(row.submittedAt)}</p>
     {row.documents.map((doc,i)=><a className="file-row" key={i} href={documentUrl(row.revision,i)} download>
       <Download size={17}/> Document {i+1} · {doc.type.toUpperCase()} · {size(doc.size)}

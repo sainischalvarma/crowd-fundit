@@ -15,12 +15,14 @@ import Explore from "./pages/Explore";
 const DonorDashboard = lazy(() => import("./pages/DonorDashboard"));
 import CreatorDashboard from "./pages/CreatorDashboard";
 import AdminLogin from './pages/AdminLogin';
-import AdminDashboard from "./pages/AdminDashboard";
+const AdminDashboard=lazy(()=>import("./pages/AdminDashboard"));
 import Analytics from "./pages/Analytics";
 const Login = lazy(() => import("./pages/Login"));
 const Signup = lazy(() => import("./pages/Signup"));
 import CreateCampaign from "./pages/CreateCampaign";
 import CampaignDetails from "./pages/CampaignDetails";
+import {usePlatform} from './services/operations';
+const Support=lazy(()=>import('./pages/Support'));
 const Security = lazy(() => import("./pages/Security"));
 const Recovery = lazy(() => import("./pages/Recovery"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -73,17 +75,22 @@ const DashboardRouter = () => {
 
 // Main App Content Component
 const AppContent = () => {
+  const site=usePlatform();
   const { user } = useAuth();
 
   return (
     <BrowserRouter useTransitions={false}>
       <div className="min-h-screen flex flex-col">
         <Navbar />
+        {(site?.announcement || site?.maintenance) && import.meta.env.MODE==='demo' && <div aria-hidden="true" className="h-12"/>}
+        {site?.announcement && <div className="bg-primary text-primary-foreground px-5 py-3 text-sm text-center break-words">{site.announcement}</div>}
+        {site?.maintenance && <p className="text-center p-3 bg-muted">Maintenance in progress. New accounts, campaign submissions and donations are paused.</p>}
         <main className="flex-1">
           <Suspense fallback={<p className="p-10 text-center" role="status">Loading account…</p>}>
           <Routes>
             <Route path="/product-tour" element={<Tour/>}/>
             <Route path="/admin" element={import.meta.env.MODE==='showcase'?<Navigate to="/product-tour?view=admin" replace/>:<AdminLogin />} />
+            <Route path="/support" element={<ProtectedRoute><Support/></ProtectedRoute>}/>
             <Route path="/security" element={<ProtectedRoute><Security/></ProtectedRoute>}/>
             <Route path="/forgot-password" element={import.meta.env.MODE==='showcase'?<Navigate to="/product-tour" replace/>:<Recovery/>}/>
             <Route path="/privacy" element={<Information privacy />} />
@@ -98,7 +105,7 @@ const AppContent = () => {
             />
             <Route
               path="/signup"
-              element={import.meta.env.MODE==="showcase"?<Navigate to="/product-tour" replace/>:user ? <DashboardRouter /> : <Signup />}
+              element={import.meta.env.MODE==="showcase"?<Navigate to="/product-tour" replace/>:user ? <DashboardRouter /> : site && (!site.registration || site.maintenance)?<p className="text-center p-12">New registrations are paused.</p>:<Signup />}
             />
             <Route
               path="/explore"

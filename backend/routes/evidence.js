@@ -30,7 +30,7 @@ function evidenceRouter(demo,practiceKey) {
         req.body[k].trim() && req.body[k].length<=80)) return res.sendStatus(400);
       res.json(checkLocation(req.body));
     });
-  router.post('/:id',authorize('creator'),rateLimit({windowMs:900000,limit:30}),
+  router.post('/:id',authorize('creator'),require('../src/operations').policy,rateLimit({windowMs:900000,limit:30}),
     (req,res,next)=>upload(req,res,error=>error?res.sendStatus(error.code==='LIMIT_FILE_SIZE'?413:400):next()),
     safe(async(req,res)=>{
       const fields={};
@@ -77,6 +77,7 @@ function evidenceRouter(demo,practiceKey) {
     const row=await Evidence.findOne(current(req)).select('+details +checks +fingerprints');
     if(!row) return res.sendStatus(404);
     const details=JSON.parse(decrypt(row.details,key,context(row,'details')).toString());
+    await require('../src/operations').audit(req,'Campaign evidence',row.campaign,'Viewed beneficiary details',row.revision);
     res.json({...details,screening:await screen(row),location:row.location,revision:row.revision,files:row.files.map(f=>f.type)});
   }));
   router.get('/:id/:revision/:index',authorize('admin'),safe(async(req,res)=>{
@@ -85,6 +86,7 @@ function evidenceRouter(demo,practiceKey) {
     const row=await Evidence.findOne({...current(req),revision}).select('+files.contents');
     const file=row?.files[Number(index)];
     if(!file) return res.sendStatus(404);
+    await require('../src/operations').audit(req,'Campaign evidence',row.campaign,'Opened file '+(Number(index)+1),row.revision);
     res.attachment('evidence-'+index+'.'+file.type).type('application/octet-stream')
       .send(decrypt(file.contents,key,context(row,index)));
   }));

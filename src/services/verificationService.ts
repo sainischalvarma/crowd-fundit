@@ -3,6 +3,8 @@ import { API_BASE_URL } from './api';
 export type Kind = 'identity' | 'organization';
 export type Decision = 'approved' | 'rejected';
 export interface Submission {
+  creator?:string;
+  duplicate?:boolean;
   revision: string;
   name: string;
   kind: Kind;

@@ -8,6 +8,7 @@ const schema = new mongoose.Schema({
   displayName: {type:String, required:true},
   submittedAt: Date,
   expiresAt: { type: Date, expires:0 },
+  fingerprints:{type:[String],select:false},
   documents: [{
     type: {type:String, required:true},
     size: Number,

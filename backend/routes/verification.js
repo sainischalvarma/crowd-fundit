@@ -1,7 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const { rateLimit } = require('express-rate-limit');
-const { randomBytes, randomUUID } = require('node:crypto');
+const { randomBytes, randomUUID, createHmac } = require('node:crypto');
 const {normalize, encrypt, decrypt, maxSize} = require('../src/privateFiles');
 const { authorize } = require('../src/session');
 const Verification = require('../models/Verification');
@@ -50,10 +50,11 @@ function verificationRouter(demo,practiceKey) {
     if(!['identity','organization'].includes(kind) || !req.files?.length) return res.sendStatus(400);
     if(req.files.some(file=>file.size>maxSize))return res.sendStatus(413);
     const revision=randomUUID();
-    const documents=[];
+    const documents=[],fingerprints=[];
     try {
       for(const file of req.files) {
         const {type,bytes}=await normalize(file);
+        fingerprints.push(createHmac('sha256',key).update('creator-review-v1').update(bytes).digest('hex'));
         documents.push({type,size:bytes.length,contents:encrypt(bytes,key,req.user.id+':'+revision+':'+documents.length)});
       }
     } catch {
@@ -62,14 +63,18 @@ function verificationRouter(demo,practiceKey) {
     const row=await Verification.findOneAndUpdate({
       creator:req.user._id, $or:[{status:'rejected'},{status:'pending',expiresAt:{$lte:new Date()}}]
     },{$set:{
-      revision,kind,documents,status:'pending',displayName:req.user.name,
+      revision,kind,documents,fingerprints,status:'pending',displayName:req.user.name,
       submittedAt:new Date(),expiresAt:new Date(Date.now()+7*86400000)
     }},{upsert:true,runValidators:true,returnDocument:'after'});
     res.status(201).json(summary(row));
   }));
   router.get('/queue',admin,safe(async(req,res)=>{
-    const rows=await Verification.find(pending()).select('-documents.contents').sort({submittedAt:1}).limit(30);
-    res.json(rows.map(summary));
+    const rows=await Verification.find(pending()).select('-documents.contents +fingerprints').sort({submittedAt:1}).limit(30);
+    const matches=await Verification.find({...pending(),fingerprints:{$in:rows.flatMap(r=>r.fingerprints||[])}})
+      .select('_id +fingerprints').lean();
+    const seen=new Map();
+    for(const match of matches) for(const item of match.fingerprints) seen.set(item,(seen.get(item)||0)+1);
+    res.json(rows.map(row=>({...summary(row),creator:row.creator,duplicate:row.fingerprints?.some(f=>seen.get(f)>1)})));
   }));
   router.get('/:revision/files/:index',admin,safe(async(req,res)=>{
     if(!/^[0-2]$/.test(req.params.index))return res.sendStatus(404);
@@ -77,6 +82,7 @@ function verificationRouter(demo,practiceKey) {
     const file=row?.documents[Number(req.params.index)];
     if(!file?.contents)return res.sendStatus(404);
     const bytes=decrypt(file.contents,key,row.creator+':'+row.revision+':'+req.params.index);
+    await require('../src/operations').audit(req,'Creator document',row.creator,'Opened document '+(Number(req.params.index)+1),row.revision);
     res.attachment('verification-'+(Number(req.params.index)+1)+'.'+file.type);
     res.type('application/octet-stream').send(bytes);
   }));
@@ -87,7 +93,7 @@ function verificationRouter(demo,practiceKey) {
     const row=await Verification.findOneAndUpdate({
       ...pending(),revision:req.params.revision,creator:{$ne:req.user._id}
     },{
-      $set:{status:decision,documents:[]},$unset:{expiresAt:1},
+      $set:{status:decision,documents:[]},$unset:{expiresAt:1,fingerprints:1},
       $push:{decisions:{reviewer:req.user._id,at:new Date(),status:decision,note:note.trim(),revision:req.params.revision}}
     },{returnDocument:'after',runValidators:true});
     if (!row)return res.sendStatus(409);

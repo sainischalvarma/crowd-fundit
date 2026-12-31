@@ -113,6 +113,7 @@ const CampaignDetails = () => {
 
             {demoEnabled && open && <p className="practice-note">Practice only · No money will be transferred</p>}
             {campaign.evidenceReviewed && <p className="review-note"><BadgeCheck size={17}/>Campaign evidence reviewed</p>}
+            {user && user.role!=='admin' && !example && <Link className="block text-center mt-4 text-sm underline" to={'/support?campaign='+campaign.id}>Report this campaign</Link>}
           </aside>
           <article className="campaign-story">
             <h2>About this campaign</h2>

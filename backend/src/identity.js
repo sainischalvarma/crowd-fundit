@@ -54,7 +54,7 @@ function identityProviders(demo, env = process.env) {
       deliver(target,'CrowdFundIt security alert',action+' at '+new Date().toUTCString()+
         '. If this was not you, open CrowdFundIt directly, review Security and sign out everywhere.') : undefined,
     clientId, channels, liveSms, liveEmail,
-    async send(channel, target, purpose='sign-in') {
+    async send(channel, target, purpose='sign-in',footer='') {
       if (!channels.includes(channel)) throw new Error('Unavailable');
       if (simulate(channel)) {
         const code = String(randomInt(100000,1000000));
@@ -65,7 +65,7 @@ function identityProviders(demo, env = process.env) {
         const proof = 'email:' + await bcrypt.hash(code,10);
         const subject='Your CrowdFundIt '+purpose+' code';
         const text='Your '+purpose+' code is '+code+'. It expires in 5 minutes. Never share this code. If you did not request it, ignore this email.';
-        await deliver(target,subject,text);
+        await deliver(target,subject,text+(footer?'\n\n'+footer:''));
         return {proof};
       }
       if (!ready || env['ENABLE_' + channel.toUpperCase() + '_OTP'] !== 'true') throw new Error('Unavailable');

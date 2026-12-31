@@ -271,6 +271,54 @@ test('mobile creator submits, revises and receives approval', async t => {
   await admin.locator('.ops-bars button').first().waitFor();
   assert.equal(await admin.locator('.ops-bars button').count(), 7);
 
+  if(process.env.ADMIN_PREVIEW_DIR){
+    const path=require('node:path');
+    await admin.setViewportSize({width:1440,height:1000});
+    await admin.screenshot({path:path.join(process.env.ADMIN_PREVIEW_DIR,'owner-overview.png')});
+    await admin.setViewportSize({width:390,height:844});
+  }
+  await tab('Analytics');
+  await visible(admin,'New campaigns by category');
+  await tab('Security centre');
+  await visible(admin,'Owner activity and account alerts');
+  await tab('System health');
+  await visible(admin,'Database');
+  await tab('Platform settings');
+  await admin.getByLabel('Announcement banner').fill('Test maintenance notice');
+  admin.once('dialog',dialog=>dialog.accept());
+  await click(admin,'Save platform settings');
+  await visible(admin,'Platform settings saved.');
+  await donor.goto(origin+'/campaign/'+campaign.id);
+  await visible(donor,'Test maintenance notice');
+  await click(donor,'Report this campaign');
+  await donor.getByLabel('Subject').fill('Check supporting evidence');
+  await donor.getByLabel('Details').fill('Please verify this test case.');
+  await click(donor,'Submit report');
+  await visible(donor,'Request received. Follow the conversation below.');
+  await tab('Reported campaigns');
+  await admin.locator('.ops summary').first().click();
+  await admin.getByLabel('Reply',{exact:true}).fill('We are investigating this report.');
+  await admin.getByLabel('Update status').selectOption('Investigating');
+  if(process.env.ADMIN_PREVIEW_DIR)await admin.screenshot({
+    path:require('node:path').join(process.env.ADMIN_PREVIEW_DIR,'owner-report.png'),fullPage:true
+  });
+  await click(admin,'Send reply');
+  await visible(admin,'Reply sent.');
+  await admin.getByRole('link',{name:/Inspect Practice library/}).click();
+  await admin.locator('select[name=action]').selectOption('pause');
+  await admin.getByLabel('Note or reason').fill('Paused for review');
+  await click(admin,'Confirm action');
+  await visible(admin,'Saved to admin activity.');
+  await admin.locator('select[name=action] option[value=resume]').waitFor({state:'attached'});
+  assert.equal((await donor.request.get(origin+'/api/campaigns/'+campaign.id)).status(),404);
+  await admin.locator('select[name=action]').selectOption('resume');
+  await admin.getByLabel('Note or reason').fill('Investigation complete');
+  await click(admin,'Confirm action');
+  await admin.locator('select[name=action] option[value=pause]').waitFor({state:'attached'});
+  await donor.reload();
+  await donor.locator('.ops summary').first().click();
+  await visible(donor,'We are investigating this report.');
+  for(const page of [donor,admin]) assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await creator.goto(origin+'/profile');
   await creator.getByRole('link',{name:/Account security/}).click();
   await click(creator,'Change password');

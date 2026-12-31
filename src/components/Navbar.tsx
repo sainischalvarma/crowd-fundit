@@ -37,7 +37,7 @@ export default function Navbar() {
         <NavLink to="/explore">Explore</NavLink>
         {!preview && !user && <Link to="/product-tour">Product tour</Link>}
         {!user && <Link to="/#how">How it works</Link>}
-        {user && <NavLink to="/analytics">Analytics</NavLink>}
+        {user && (user.role==='admin'?<Link to="/admin-dashboard?tab=analytics">Analytics</Link>:<NavLink to="/analytics">Analytics</NavLink>)}
         {!preview && (!user || user.role==='creator') && <Link to={user?'/create-campaign':'/signup?role=creator'}>Start fundraising</Link>}
         {!preview && !user && <Link to="/signup" className="mobile-link">Sign up</Link>}
         <Link to="/explore?saved=1" className="mobile-link">Saved campaigns</Link>

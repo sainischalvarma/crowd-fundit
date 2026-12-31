@@ -38,3 +38,46 @@
 @media(max-width:1000px) {
   .dashboard.admin-workspace>div {width:92%}
 }
+
+/* Owner navigation and case files */
+.admin-workspace .op-nav-item button {width:100%;text-align:left}
+.op-section {display:block;color:var(--dim);font-size:10px;letter-spacing:.15em;text-transform:uppercase;font-weight:800;padding:18px 14px 7px}
+.op-nav-item:first-child .op-section {padding-top:8px}
+.ops {overflow-wrap:anywhere;line-height:1.6}
+.ops h3 {font-weight:750;font-size:18px;letter-spacing:-.025em}
+.ops .ops-chart h3 {font-size:clamp(32px,4vw,46px)}
+.ops a {color:var(--green);font-weight:750}
+.ops a:hover {text-decoration:underline}
+.ops small {display:block;color:var(--dim);font-weight:500;font-size:12px}
+.ops summary {cursor:pointer;font-weight:750;list-style-position:inside;padding:6px 0}
+.ops details[open]>summary {border-bottom:1px solid hsl(var(--border));margin-bottom:12px;padding-bottom:12px}
+.ops-block {border:1px solid hsl(var(--border));border-radius:18px;padding:clamp(14px,2vw,24px);background:var(--paper);margin:16px 0;min-width:0}
+.ops-block>p,.ops-form p {color:var(--dim);margin:6px 0}
+.ops-block.inspect {border-color:var(--green);box-shadow:0 12px 34px #04483c0a}
+.inspect .ops-form {background:var(--soft);padding:16px;border-radius:14px;margin:16px 0}
+.ops-form {display:grid;min-width:0;gap:14px;grid-template-columns:minmax(0,1fr)}
+.ops-form .ops-block {margin:0}
+.ops-form label {font-weight:700;min-width:0;display:grid;gap:6px}
+.ops-form :is(input:not([type=checkbox]),select,textarea) {width:100%;min-width:0;background:var(--paper);color:var(--ink);border:1px solid hsl(var(--border));padding:12px;border-radius:11px;font:inherit;font-weight:500;resize:vertical}
+.ops-form .op-switch {display:flex;align-items:center;gap:12px}
+.ops-form .op-switch input {flex:none;width:18px;height:18px;accent-color:var(--green)}
+.ops .ops-form button.ops-primary {background:#086751;color:white;border-color:transparent;justify-content:center;justify-self:start;min-height:44px;padding:10px 18px}
+.ops .ops-form button.ops-primary:hover:not(:disabled) {background:#064f42}
+.op-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
+.op-grid .ops-block {margin:0}
+.op-rank {margin-top:15px}
+.op-rank progress {width:100%;height:7px;accent-color:var(--green)}
+.op-tag {display:inline-block;background:var(--soft);color:var(--green);padding:4px 9px;border-radius:9px;margin:0 6px 4px 0;font-size:12px}
+.ops-message {background:hsl(var(--muted));border-radius:12px;margin:12px 0;padding:14px}
+.ops-message.owner {background:var(--soft);border-left:3px solid var(--green)}
+.ops-message p {margin-top:6px}
+.op-history>div {padding:13px 0;border-bottom:1px solid hsl(var(--border))}
+.op-attention,.op-totals {display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.ops .op-attention button {border:0;background:var(--soft);font-size:13px}
+.op-totals {gap:24px;color:#c9f5ed}
+.op-totals b {display:block;font-size:18px;color:#fff}
+.help-desk {width:min(760px,92%);margin:48px auto 80px}
+.ops [role=alert] {color:hsl(var(--destructive))}
+.ops [role=status]:not(:empty) {background:var(--soft);border-radius:10px;padding:12px}
+@media(max-width:1000px){.op-section{display:none}.op-nav-item{min-width:0}}
+@media(max-width:620px){.op-grid{grid-template-columns:1fr}.ops .op-attention button{padding:8px;font-size:12px}.ops-tools button{font-size:13px}.ops-block{border-radius:14px}.ops .ops-form button.ops-primary{width:100%}}

@@ -63,7 +63,8 @@ function identityRouter(demo, providers=identityProviders(demo)) {
       if(error.code===11000) return res.status(429).set('Retry-After','60').end();
       throw error;
     }
-    const result=await providers.send(channel,target,reset?'password reset':'sign-in');
+    const {emailFooter}=channel==='email'?await require('../src/operations').settings():{};
+    const result=await providers.send(channel,target,reset?'password reset':'sign-in',emailFooter);
     await Challenge.updateOne({token:digest(id)},{$set:{proof:result.proof}});
     const live=channel==='sms'?providers.liveSms:providers.liveEmail;
     res.json({challenge:id, expiresIn:300, retryAfter:60, ...(demo && !live ? {preview:result.preview}: {})});
@@ -87,6 +88,10 @@ function identityRouter(demo, providers=identityProviders(demo)) {
     if (user) {
       if(row && (row.account!==user.id || row.version!==user.sessionVersion)) return res.sendStatus(401);
       if (user.suspended || user.role==='admin') return res.sendStatus(403);
+      if(!demo && (!googleId || user.email===email)){
+        const field=phone?'phoneVerifiedAt':'emailVerifiedAt';
+        await User.updateOne({_id:user._id},{$set:{[field]:new Date()}});
+      }
       return res.json(await startSession(res,user,false,undefined,googleId?'Google':phone?'phone OTP':'email OTP'));
     }
     const ticket=token();
@@ -112,7 +117,7 @@ function identityRouter(demo, providers=identityProviders(demo)) {
         suspended:{$ne:true},role:{$ne:'admin'},password:{$type:'string'}};
       if(demo) filter.googleId={$exists:false};
       const user=await User.findOneAndUpdate(filter,{
-        $set:{password:await require('bcryptjs').hash(password,12)},$inc:{sessionVersion:1}
+        $set:{password:await require('bcryptjs').hash(password,12),...(!demo && {emailVerifiedAt:new Date()})},$inc:{sessionVersion:1}
       });
       if(!user) return res.sendStatus(403);
       await record(req,user,'Password reset and all sessions ended',true);
@@ -121,7 +126,7 @@ function identityRouter(demo, providers=identityProviders(demo)) {
     if (req.user) {
       if (row.channel!=='sms' || req.user.role==='admin') return res.sendStatus(403);
       const updated=await User.findOneAndUpdate({_id:req.user._id,phone:{$exists:false}},
-        {$set:{phone:row.target}},{returnDocument:'after'}).select('name email phone role');
+        {$set:{phone:row.target,...(!demo && {phoneVerifiedAt:new Date()})}},{returnDocument:'after'}).select('name email phone role');
       if (!updated) return res.sendStatus(409);
       return res.json(updated);
     }
@@ -131,7 +136,7 @@ function identityRouter(demo, providers=identityProviders(demo)) {
   router.post(['/verify','/reset'],verifyLimit,verifyShared,safe(verify));
   router.post('/link/send',authorize(),deliveryLimit,delivery,safe(send));
   router.post('/link/verify',authorize(),verifyLimit,verifyShared,safe(verify));
-  router.post('/complete',verifyLimit,verifyShared,safe(async(req,res)=>{
+  router.post('/complete',require('../src/operations').policy,verifyLimit,verifyShared,safe(async(req,res)=>{
     const {ticket,name,role,accepted}=req.body || {};
     if (!valid(ticket) || typeof name!=='string' || !name.trim() || name.length>80 ||
         accepted!==true || !['creator','donor'].includes(role)) return res.sendStatus(400);
@@ -139,7 +144,8 @@ function identityRouter(demo, providers=identityProviders(demo)) {
     if (!row) return res.sendStatus(401);
     const contact=row.channel==='sms'?{phone:row.target}:{email:row.target};
     if (contact.email && contact.email === (await req.app.locals.owner())?.email) return res.sendStatus(403);
-    const user=await User.create({...contact,name:name.trim(),role,googleId:row.googleId});
+    const verified=demo?{}:row.channel==='sms'?{phoneVerifiedAt:new Date()}:{emailVerifiedAt:new Date()};
+    const user=await User.create({...contact,...verified,name:name.trim(),role,googleId:row.googleId});
     res.status(201).json(await startSession(res,user,false,undefined,row.googleId?'Google':row.channel+' OTP'));
   }));
 

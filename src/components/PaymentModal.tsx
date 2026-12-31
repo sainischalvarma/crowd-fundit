@@ -1,3 +1,4 @@
+import { usePlatform } from '../services/operations';
 import { useEffect, useRef, useState } from 'react';
 import { X, Check, Info } from 'lucide-react';
 import { processPayment, paymentMethods, PaymentMethod } from '../services/paymentService';
@@ -14,6 +15,7 @@ interface PaymentModalProps {
 }
 
 const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle, campaignImage }: PaymentModalProps) => {
+  const minimum=usePlatform()?.minimum??1;
   const [anonymous,setAnonymous] = useState(true);
   const [message,setMessage] = useState('');
   const [amount, setAmount] = useState('');
@@ -29,8 +31,8 @@ const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle, campaignImag
   const handlePayment = async () => {
     if (!user || isProcessing) return;
     setErrorMessage('');
-    if (!Number.isSafeInteger(Number(amount)) || Number(amount) <= 0) {
-      setErrorMessage('Enter a positive whole number of rupees.');
+    if (!Number.isSafeInteger(Number(amount)) || Number(amount) < minimum) {
+      setErrorMessage('Enter a whole number at or above the minimum.');
       return;
     }
     
@@ -84,7 +86,7 @@ const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle, campaignImag
     }
   },[showSuccess]);
   if (!isOpen) return null;
-  const valid = Number.isSafeInteger(Number(amount)) && Number(amount)>0;
+  const valid = Number.isSafeInteger(Number(amount)) && Number(amount)>=minimum;
   const formatted = valid ? '₹'+Number(amount).toLocaleString('en-IN') : '—';
   return (
     <dialog className="payment checkout" ref={dialog} aria-labelledby="payment-title"
@@ -110,13 +112,13 @@ const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle, campaignImag
       ) : (
         <form onSubmit={e=>{e.preventDefault();void handlePayment();}}>
           <fieldset disabled={isProcessing}>
-            <legend>Choose an amount</legend>
+            <legend>Choose an amount · Minimum ₹{minimum}</legend>
             <div className="preset">
-              {[100,500,1000,2500].map(n=><button type="button" aria-pressed={Number(amount)===n}
+              {[100,500,1000,2500].filter(n=>n>=minimum).map(n=><button type="button" aria-pressed={Number(amount)===n}
                 key={n} onClick={()=>{setAmount(String(n));setErrorMessage('');}}>₹{n.toLocaleString('en-IN')}</button>)}
             </div>
             <label>Amount in rupees
-              <input type="number" min="1" required step="1" inputMode="numeric" placeholder="Custom amount"
+              <input type="number" min={minimum} required step="1" inputMode="numeric" placeholder="Custom amount"
                 value={amount} onChange={e=>setAmount(e.target.value)}/>
             </label>
             <label>Simulated method

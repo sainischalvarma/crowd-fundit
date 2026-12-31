@@ -21,6 +21,8 @@ const Login = lazy(() => import("./pages/Login"));
 const Signup = lazy(() => import("./pages/Signup"));
 import CreateCampaign from "./pages/CreateCampaign";
 import CampaignDetails from "./pages/CampaignDetails";
+const Security = lazy(() => import("./pages/Security"));
+const Recovery = lazy(() => import("./pages/Recovery"));
 const Profile = lazy(() => import("./pages/Profile"));
 import NotFound from "./pages/NotFound";
 
@@ -82,6 +84,8 @@ const AppContent = () => {
           <Routes>
             <Route path="/product-tour" element={<Tour/>}/>
             <Route path="/admin" element={import.meta.env.MODE==='showcase'?<Navigate to="/product-tour?view=admin" replace/>:<AdminLogin />} />
+            <Route path="/security" element={<ProtectedRoute><Security/></ProtectedRoute>}/>
+            <Route path="/forgot-password" element={import.meta.env.MODE==='showcase'?<Navigate to="/product-tour" replace/>:<Recovery/>}/>
             <Route path="/privacy" element={<Information privacy />} />
             <Route path="/terms" element={<Information />} />
             <Route

@@ -11,6 +11,8 @@ export default function Information({privacy=false}:{privacy?:boolean}) {
     {privacy ? <>
       <h2>Account information</h2>
       <p>The server stores your display name, role and sign-in details. Depending on your method, these include your email, phone number, Google account identifier or password hash. In live mode, delivery providers receive the email or number you verify. A session cookie keeps you signed in. Sign out on shared devices.</p>
+      <h2>Account security</h2>
+      <p>We keep recent sign-in activity for about 30 days. We record a browser and device label and a hashed network and browser identifier to help flag unfamiliar sign-ins. We may send security alerts by email. Review your sessions in <Link to="/security">Account security</Link>.</p>
       <h2>What others can see</h2>
       <p>Published campaigns show the creator’s display name, description, media, goal and funding progress. Reviewers can see submitted campaigns before publication.</p>
       <h2>On this device</h2>

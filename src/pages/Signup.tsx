@@ -67,8 +67,8 @@ const Signup = () => {
     
     if (!formData.password) {
       newErrors.password = 'Password is required';
-    } else if (formData.password.length < 8) {
-      newErrors.password = 'Password must be at least 8 characters';
+    } else if ([...formData.password.trim()].length < 15 || new TextEncoder().encode(formData.password).length > 72) {
+      newErrors.password = 'Use at least 15 characters and at most 72 UTF-8 bytes';
     }
     
     if (!formData.confirmPassword) {
@@ -238,7 +238,7 @@ const Signup = () => {
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
               </div>
-              <p className="text-xs text-muted-foreground mt-2">{formData.password.length >= 8 ? '✓ Minimum length met' : 'Use at least 8 characters'}</p>
+              <p className="text-xs text-muted-foreground mt-2">{[...formData.password.trim()].length >= 15 ? '✓ Minimum length met' : 'Use at least 15 characters'}</p>
               {errors.password && (
                 <p className="mt-1 text-sm text-destructive">{errors.password}</p>
               )}

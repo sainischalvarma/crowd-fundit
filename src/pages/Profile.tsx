@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import IdentityPanel from '../components/IdentityPanel';
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
@@ -25,6 +26,7 @@ export default function Profile() {
     <section className="card-elegant p-8 max-w-xl mx-auto my-10 space-y-5">
       <h2 className="text-2xl font-semibold">Profile settings</h2>
       <p className="text-muted-foreground">{user?.email || user?.phone} · {user?.role}</p>
+      <Link to="/security" className="block rounded-xl border p-4 font-semibold text-primary">Account security →<span className="block text-sm font-normal text-muted-foreground">Sign-in methods, devices and activity</span></Link>
       <form className="space-y-4" onSubmit={submit}>
       <label className="block">Display name
         <input required maxLength={80} disabled={busy} value={name}

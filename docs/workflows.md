@@ -16,7 +16,19 @@ The app clears file bytes from the active record after a decision. Undecided rec
 
 Open `/admin` for the owner sign-in form. The practice command `npm run setup-admin` in the backend folder stores the email and bcrypt hash in the ignored file `backend/.env.owner.local`. Use a dedicated email and a unique practice password. The credentials persist across restarts. Only people trusted to administer this installation should have filesystem access.
 
-For a non-demo installation configure `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH` (bcrypt) through the server secret manager. The practice credentials are ignored. Leave these unset to disable admin login. Existing donor and creator accounts cannot be promoted by signing in here. The dashboard recognizes one owner, so sharing the password gives the recipient full control and records their decisions under the same identity.
+For a non-demo installation configure `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH` (bcrypt) through the server secret manager. The practice credentials are ignored. Leave these unset to disable admin login. Existing donor and creator accounts cannot be promoted by signing in here. The dashboard recognizes one owner. Keep the password, authenticator setup key and backup codes private.
+
+## Account security
+
+Open the profile avatar and choose **Account security** or visit `/security`. Sign out a particular device or end every session, including this browser. Password changes, resets and changes to the owner's second factor invalidate existing sessions. New passwords require at least 15 characters and at most 72 UTF-8 bytes. Existing passwords still work.
+
+For owner 2FA, sign in through `/admin`, then choose **Set up authenticator** in Account security. Confirm your password, scan the QR code privately and save the eight single-use recovery codes before verifying a fresh six-digit code. Setup expires in ten minutes. After activation, wait for a new code before signing back in. A recovery code replaces the authenticator code for one operation. If you lose your phone, use one recovery code to sign in and another to disable the factor before enrolling again. Keep at least two available. The owner password stays under server-side management. Email recovery cannot reset it.
+
+Encrypted authenticator secrets depend on a dedicated key derived from VERIFICATION_KEY_HEX or the persistent practice key. Back up the master key securely and migrate enrolled factors before rotating it. A lost key or lost device without backup codes may require operator recovery.
+
+For a personal password account, choose **Password → Forgot password?** on the login page. The reset proof is email-only, expires after five minutes and allows five attempts. Passwordless users keep their existing login method. In practice mode use only fictional data with simulated providers.
+
+Security history includes the most recent 30 events in approximately 30 days. Changes to the browser family, operating system or network since the last login can trigger an alert, including legitimate changes. Three failed password attempts in a fixed 15-minute window also trigger an alert. Alerts appear in the inbox. Direct Brevo or SendGrid email delivery is best effort outside practice mode, capped at five per hour per user. MongoDB counters limit delivery requests across instances to five per destination and fifteen per network per fixed 15-minute window. Local instance limits and provider quotas may apply sooner.
 
 ### Creator workspace
 

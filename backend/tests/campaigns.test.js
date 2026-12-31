@@ -10,7 +10,7 @@ before(async () => {
   db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(db.getUri());
   await require('../models/Donation').init();
-  const owner = { email:'reviewer@example.test', hash:await require('bcryptjs').hash('test-password', 10) };
+  const owner = { email:'reviewer@example.test', hash:await require('bcryptjs').hash('test-password-long', 10) };
   const app = createApp({ demo: true, owner: async () => owner });
   await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
   url = 'http://127.0.0.1:' + server.address().port + '/api/campaigns';
@@ -20,8 +20,8 @@ before(async () => {
   const fixture = await User.findOne({role:'creator'});
   await require('../models/Verification').create({creator:fixture._id,revision:'fixture',displayName:fixture.name,kind:'identity',status:'approved'});
   await User.create({ name: 'Reviewer', role: 'admin', email: 'reviewer@example.test',
-    password: await require('bcryptjs').hash('test-password', 10) });
-  const result = await post('/../users/admin-login', { email: 'reviewer@example.test', password: 'test-password' }, '');
+    password: await require('bcryptjs').hash('test-password-long', 10) });
+  const result = await post('/../users/admin-login', { email: 'reviewer@example.test', password: 'test-password-long' }, '');
   admin = result.headers.get('set-cookie').split(';')[0];
 });
 after(async () => {
@@ -32,7 +32,7 @@ after(async () => {
 
 async function register(role) {
   const res = await post('/../users/register', {
-    name: role, email: role + '@example.test', password: 'test-password', role
+    name: role, email: role + '@example.test', password: 'test-password-long', role
   }, '');
   assert.equal(res.status, 201);
   assert.match(res.headers.get('set-cookie'), /HttpOnly/);
@@ -100,13 +100,13 @@ test('server enforces roles and campaign ownership', async () => {
   assert.notEqual(saved.creator, 'test');
   assert.equal((await fetch(url + path, {method: 'DELETE', headers: {cookie: donor}})).status, 403);
   const admin = await post('/../users/register', {
-    name: 'admin', email: 'admin@example.test', password: 'test-password', role: 'admin'
+    name: 'admin', email: 'admin@example.test', password: 'test-password-long', role: 'admin'
   }, '');
   assert.equal(admin.status, 400);
 });
 
 test('login issues a session that is invalidated by logout', async () => {
-  const login = await post('/../users/login', { email: 'donor@example.test', password: 'test-password' }, '');
+  const login = await post('/../users/login', { email: 'donor@example.test', password: 'test-password-long' }, '');
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie').split(';')[0];
   const me = () => fetch(url + '/../users/me', { headers: { cookie } });
@@ -129,7 +129,7 @@ test('duplicate receipt rolls back totals and history is private', async () => {
 test('a different creator cannot edit or delete the campaign', async () => {
   const path = await create();
   const account = await post('/../users/register', {
-    name: 'Other', email: 'other@example.test', password: 'test-password', role: 'creator'
+    name: 'Other', email: 'other@example.test', password: 'test-password-long', role: 'creator'
   }, '');
   const cookie = account.headers.get('set-cookie').split(';')[0];
   const result = await fetch(url + path, {
@@ -216,7 +216,7 @@ test('readiness checks application collections and rejects untrusted origins', a
 
 test('expired files cannot be downloaded or approved and can be replaced', async () => {
   const account = await post('/../users/register', {
-    name: 'Sample', email: 'sample@example.test', role: 'creator', password: 'test-password'
+    name: 'Sample', email: 'sample@example.test', role: 'creator', password: 'test-password-long'
   }, '');
   const cookie = account.headers.get('set-cookie').split(';')[0];
   const base = new URL('/api/verification', url).href;
@@ -247,13 +247,13 @@ test('expired files cannot be downloaded or approved and can be replaced', async
 
 test('only configured owner credentials work at the admin entrance', async () => {
   const email = 'reviewer@example.test';
-  assert.equal((await post('/../users/login',{ email,password:'test-password' },'')).status,401);
+  assert.equal((await post('/../users/login',{ email,password:'test-password-long' },'')).status,401);
   assert.equal((await post('/../users/admin-login',{ email,password:'wrong' },'')).status,401);
   const other = 'other-admin@example.test';
   await require('../models/User').create({email:other, role:'admin',name:'Other',
-    password:await require('bcryptjs').hash('test-password',10)});
-  assert.equal((await post('/../users/admin-login',{email:other,password:'test-password'},'')).status,401);
-  assert.equal((await post('/../users/login',{email:other,password:'test-password'},'')).status,401);
+    password:await require('bcryptjs').hash('test-password-long',10)});
+  assert.equal((await post('/../users/admin-login',{email:other,password:'test-password-long'},'')).status,401);
+  assert.equal((await post('/../users/login',{email:other,password:'test-password-long'},'')).status,401);
 });
 
 test('repeated unsuccessful login attempts are limited', async () => {
@@ -390,6 +390,17 @@ test('Brevo sends an email code, keeps the code private and fails closed',async 
   assert.deepEqual(Object.keys(row),['proof']);
   assert.equal(await provider.check({...row,channel:'email'},code),true);
   assert.equal(await provider.check({...row,channel:'email'},'000000'),false);
+  assert.equal(provider.notify,undefined);
+  const live=identityProviders(false,env);
+  mock.mock.mockImplementation(async(url,options)=>{
+    const body=JSON.parse(options.body);
+    assert.equal(body.subject,'CrowdFundIt security alert');
+    assert.match(body.textContent,/Password changed/);
+    assert.equal(body.to[0].email,'reader@example.test');
+    assert.doesNotMatch(body.textContent,/example-key/);
+    return Response.json({messageId:'mock'},{status:201});
+  });
+  await live.notify('reader@example.test','Password changed');
   mock.mock.mockImplementation(async()=>new Response(null,{status:401}));
   await assert.rejects(provider.send('email','reader@example.test'));
   assert.ok(!identityProviders(true,{...env,BREVO_API_KEY:''}).channels.includes('email'));

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import IdentityPanel from '../components/IdentityPanel';
 import AuthLayout from '../components/AuthLayout';
 import { useState } from 'react';
@@ -175,6 +176,7 @@ const Login = () => {
 
             </div>
 
+            <Link className="block text-primary font-semibold" to="/forgot-password">Forgot password?</Link>
             {/* Submit Button */}
             <button
               type="submit"

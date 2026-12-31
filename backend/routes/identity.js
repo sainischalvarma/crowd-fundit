@@ -5,13 +5,14 @@ const { randomBytes, createHash } = require('node:crypto');
 const { parsePhoneNumberFromString } = require('libphonenumber-js/max');
 const User = require('../models/User');
 const { startSession, authorize } = require('../src/session');
+const {limit:sharedLimit,strong,record}=require('../src/security');
 const { identityProviders } = require('../src/identity');
 
 const Challenge = mongoose.model('Challenge', new mongoose.Schema({
   key: {type: String, required:true, unique:true},
   token: {type:String, required:true, unique:true},
   channel: String, target: String, proof: String, googleId: String, owner: String,
-  attempts: Number, retryAt: Date, expires: { type:Date, expires:0 }
+  account:String, version:Number, attempts: Number, retryAt: Date, expires: { type:Date, expires:0 }
 }));
 const token = () => randomBytes(32).toString('hex');
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -37,7 +38,11 @@ function identityRouter(demo, providers=identityProviders(demo)) {
   const deliveryLimit=limit(10);
   const verifyLimit=limit(40);
 
+  const delivery=sharedLimit('delivery',15,5);
+  const verifyShared=sharedLimit('verify',50);
   async function send(req,res) {
+    const reset=/^\/forgot\/?$/i.test(req.path);
+    if(reset && req.body?.channel!=='email') return res.sendStatus(400);
     const {channel,destination}=req.body || {};
     const target=normalize(channel,destination);
     if (!target) return res.sendStatus(400);
@@ -45,24 +50,26 @@ function identityRouter(demo, providers=identityProviders(demo)) {
     if (demo && channel==='sms' && (req.body.liveSms===true)!==Boolean(providers.liveSms)) return res.sendStatus(409);
     if (demo && channel==='email' && (req.body.liveEmail===true)!==Boolean(providers.liveEmail)) return res.sendStatus(409);
     if (req.user && (req.user.role==='admin' || channel!=='sms')) return res.sendStatus(403);
+    const current=await User.findOne(channel==='email'?{email:target}:{phone:target}).select('sessionVersion');
     const id=token();
     const now=new Date();
     try {
       await Challenge.findOneAndUpdate({ key:'otp:'+target, retryAt:{$lte:now} },
-        { $set:{ token:digest(id),channel,target,owner:req.user?.id || '',attempts:0,
+        { $set:{ token:digest(id),channel,target,owner:reset?'reset':req.user?.id || '',attempts:0,
+          account:current?.id || '',version:current?.sessionVersion || 0,
           expires:expires(),retryAt:new Date(Date.now()+60000) },$unset:{proof:1} },
         {upsert:true});
     } catch(error) {
       if(error.code===11000) return res.status(429).set('Retry-After','60').end();
       throw error;
     }
-    const result=await providers.send(channel,target);
+    const result=await providers.send(channel,target,reset?'password reset':'sign-in');
     await Challenge.updateOne({token:digest(id)},{$set:{proof:result.proof}});
     const live=channel==='sms'?providers.liveSms:providers.liveEmail;
     res.json({challenge:id, expiresIn:300, retryAfter:60, ...(demo && !live ? {preview:result.preview}: {})});
   }
 
-  async function finish(res, identity) {
+  async function finish(res, identity, row) {
     const { email,phone,googleId }=identity;
     let user=googleId ? await User.findOne({googleId}) : null;
     if (!user) {
@@ -78,8 +85,9 @@ function identityRouter(demo, providers=identityProviders(demo)) {
       }
     }
     if (user) {
+      if(row && (row.account!==user.id || row.version!==user.sessionVersion)) return res.sendStatus(401);
       if (user.suspended || user.role==='admin') return res.sendStatus(403);
-      return res.json(await startSession(res,user,false));
+      return res.json(await startSession(res,user,false,undefined,googleId?'Google':phone?'phone OTP':'email OTP'));
     }
     const ticket=token();
     await Challenge.create({key:'signup:'+digest(ticket),token:digest(ticket),channel:phone?'sms':'email',
@@ -88,14 +96,28 @@ function identityRouter(demo, providers=identityProviders(demo)) {
   }
 
   async function verify(req,res) {
-    const {challenge,code}=req.body || {};
+    const reset=/^\/reset\/?$/i.test(req.path);
+    const {challenge,code,password}=req.body || {};
+    if(reset && !strong(password)) return res.sendStatus(400);
     if (!valid(challenge) || typeof code!=='string' || !/^\d{6}$/.test(code)) return res.sendStatus(400);
-    const filter={token:digest(challenge),owner:req.user?.id || '',proof:{$exists:true},expires:{$gt:new Date()}};
+    const filter={token:digest(challenge),owner:reset?'reset':req.user?.id || '',proof:{$exists:true},expires:{$gt:new Date()}};
     const row=await Challenge.findOneAndUpdate({...filter,attempts:{$lt:5}},{$inc:{attempts:1}},{returnDocument:'after'});
     if (!row || !await providers.check(row,code)) return res.sendStatus(401);
     // Atomically consume the proof. Keep the destination cooldown until the next send.
     const used=await Challenge.findOneAndUpdate({...filter,expires:{$gt:new Date()}},{$unset:{proof:1}});
     if (!used) return res.sendStatus(401);
+    if(reset) {
+      if(!row.account || row.channel!=='email') return res.sendStatus(403);
+      const filter={_id:row.account,email:row.target,sessionVersion:row.version,
+        suspended:{$ne:true},role:{$ne:'admin'},password:{$type:'string'}};
+      if(demo) filter.googleId={$exists:false};
+      const user=await User.findOneAndUpdate(filter,{
+        $set:{password:await require('bcryptjs').hash(password,12)},$inc:{sessionVersion:1}
+      });
+      if(!user) return res.sendStatus(403);
+      await record(req,user,'Password reset and all sessions ended',true);
+      return res.sendStatus(204);
+    }
     if (req.user) {
       if (row.channel!=='sms' || req.user.role==='admin') return res.sendStatus(403);
       const updated=await User.findOneAndUpdate({_id:req.user._id,phone:{$exists:false}},
@@ -103,13 +125,13 @@ function identityRouter(demo, providers=identityProviders(demo)) {
       if (!updated) return res.sendStatus(409);
       return res.json(updated);
     }
-    return finish(res,row.channel==='sms'?{phone:row.target}:{email:row.target});
+    return finish(res,row.channel==='sms'?{phone:row.target}:{email:row.target},row);
   }
-  router.post('/send',deliveryLimit,safe(send));
-  router.post('/verify',verifyLimit,safe(verify));
-  router.post('/link/send',authorize(),deliveryLimit,safe(send));
-  router.post('/link/verify',authorize(),verifyLimit,safe(verify));
-  router.post('/complete',verifyLimit,safe(async(req,res)=>{
+  router.post(['/send','/forgot'],deliveryLimit,delivery,safe(send));
+  router.post(['/verify','/reset'],verifyLimit,verifyShared,safe(verify));
+  router.post('/link/send',authorize(),deliveryLimit,delivery,safe(send));
+  router.post('/link/verify',authorize(),verifyLimit,verifyShared,safe(verify));
+  router.post('/complete',verifyLimit,verifyShared,safe(async(req,res)=>{
     const {ticket,name,role,accepted}=req.body || {};
     if (!valid(ticket) || typeof name!=='string' || !name.trim() || name.length>80 ||
         accepted!==true || !['creator','donor'].includes(role)) return res.sendStatus(400);
@@ -118,18 +140,18 @@ function identityRouter(demo, providers=identityProviders(demo)) {
     const contact=row.channel==='sms'?{phone:row.target}:{email:row.target};
     if (contact.email && contact.email === (await req.app.locals.owner())?.email) return res.sendStatus(403);
     const user=await User.create({...contact,name:name.trim(),role,googleId:row.googleId});
-    res.status(201).json(await startSession(res,user,false));
+    res.status(201).json(await startSession(res,user,false,undefined,row.googleId?'Google':row.channel+' OTP'));
   }));
 
   const cookie='crowdfund_google_nonce';
-  router.post('/nonce',verifyLimit,safe(async(req,res)=>{
+  router.post('/nonce',verifyLimit,verifyShared,safe(async(req,res)=>{
     if (!providers.clientId) return res.sendStatus(503);
     const nonce=token();
     await Challenge.create({key:'google:'+digest(nonce),token:digest(nonce),expires:expires()});
     res.cookie(cookie,nonce,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/api/identity',maxAge:300000});
     res.json({nonce});
   }));
-  router.post('/google',verifyLimit,safe(async(req,res)=>{
+  router.post('/google',verifyLimit,verifyShared,safe(async(req,res)=>{
     if (!providers.clientId) return res.sendStatus(503);
     const nonce=req.headers.cookie?.split(';').map(p=>p.trim()).find(p=>p.startsWith(cookie+'='))?.slice(cookie.length+1);
     const credential=req.body?.credential;

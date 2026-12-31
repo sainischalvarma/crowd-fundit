@@ -8,6 +8,9 @@ const userSchema = new mongoose.Schema({
   password: { type: String, required() { return this.role === 'admin'; } },
   role: { type: String, enum: ['donor', 'creator', 'admin'], default: 'donor' },
   suspended: { type: Boolean, default: false },
+  factor: { select:false, type:new mongoose.Schema({
+    secret:String, last:Number, backup:[String]
+  },{_id:false}) },
   sessionVersion: { type: Number, default: 0 },
   readEvents: {type:[String],select:false},
   moderation: { select: false, type: [{

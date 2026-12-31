@@ -19,6 +19,8 @@ async function events(req) {
   function add(key,at,category,title,body,to) {
     if(at) result.set(key,{id:key,at,category,title,body,to});
   }
+  const alerts = await require('../src/security').Activity.find({user:id,alert:true}).sort({at:-1}).limit(10);
+  for(const row of alerts) add('security-'+row.id,row.at,'Account',row.action,row.device,'/security');
   const now = new Date();
   const current = {expiresAt:{$gt:now}};
   const method = req.app.locals.demo ? 'demo' : {$ne:'demo'};

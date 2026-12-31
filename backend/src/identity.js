@@ -32,9 +32,29 @@ function identityProviders(demo, env = process.env) {
     return response.json();
   }
 
+  async function deliver(target,subject,text) {
+    const url=brevo?'https://api.brevo.com/v3/smtp/email':'https://api.sendgrid.com/v3/mail/send';
+    const auth=brevo?{'api-key':env.BREVO_API_KEY}:{Authorization:'Bearer '+env.SENDGRID_API_KEY};
+    const response = await fetch(url,{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+      headers:{...auth,'Content-Type':'application/json'},
+      body:JSON.stringify(brevo?{
+        sender:{email:env.BREVO_FROM,name:'CrowdFundIt'},to:[{email:target}],subject,textContent:text
+      }:{
+        personalizations:[{to:[{email:target}]}],
+        from:{email:env.SENDGRID_FROM,name:'CrowdFundIt'},
+        subject,content:[{type:'text/plain',value:text}]
+      })
+    });
+    if(response.status!==(brevo?201:202)) throw new Error('Email delivery unavailable');
+  }
+
   return {
+    notify: direct && channels.includes('email') && !demo ? (target,action) =>
+      deliver(target,'CrowdFundIt security alert',action+' at '+new Date().toUTCString()+
+        '. If this was not you, open CrowdFundIt directly, review Security and sign out everywhere.') : undefined,
     clientId, channels, liveSms, liveEmail,
-    async send(channel, target) {
+    async send(channel, target, purpose='sign-in') {
       if (!channels.includes(channel)) throw new Error('Unavailable');
       if (simulate(channel)) {
         const code = String(randomInt(100000,1000000));
@@ -43,22 +63,9 @@ function identityProviders(demo, env = process.env) {
       if (channel === 'email' && direct) {
         const code = String(randomInt(100000,1000000));
         const proof = 'email:' + await bcrypt.hash(code,10);
-        const subject='Your CrowdFundIt sign-in code';
-        const text='Your sign-in code is '+code+'. It expires in 5 minutes. Never share this code. If you did not request it, ignore this email.';
-        const url=brevo?'https://api.brevo.com/v3/smtp/email':'https://api.sendgrid.com/v3/mail/send';
-        const auth=brevo?{'api-key':env.BREVO_API_KEY}:{Authorization:'Bearer '+env.SENDGRID_API_KEY};
-        const response = await fetch(url,{
-          method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
-          headers:{...auth,'Content-Type':'application/json'},
-          body:JSON.stringify(brevo?{
-            sender:{email:env.BREVO_FROM,name:'CrowdFundIt'},to:[{email:target}],subject,textContent:text
-          }:{
-            personalizations:[{to:[{email:target}]}],
-            from:{email:env.SENDGRID_FROM,name:'CrowdFundIt'},
-            subject,content:[{type:'text/plain',value:text}]
-          })
-        });
-        if(response.status!==(brevo?201:202)) throw new Error('Email delivery unavailable');
+        const subject='Your CrowdFundIt '+purpose+' code';
+        const text='Your '+purpose+' code is '+code+'. It expires in 5 minutes. Never share this code. If you did not request it, ignore this email.';
+        await deliver(target,subject,text);
         return {proof};
       }
       if (!ready || env['ENABLE_' + channel.toUpperCase() + '_OTP'] !== 'true') throw new Error('Unavailable');

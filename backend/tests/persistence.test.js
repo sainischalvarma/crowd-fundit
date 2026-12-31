@@ -31,7 +31,7 @@ test('practice records and encrypted uploads survive a database and API restart'
   });
   let base=await boot();
   const register=await fetch(base+'/users/register',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({name:'Practice',role:'creator',email:'practice@example.test',password:'test-password'})});
+    body:JSON.stringify({name:'Practice',role:'creator',email:'practice@example.test',password:'test-password-long'})});
   assert.equal(register.status,201);
   const cookie=register.headers.get('set-cookie').split(';')[0];
   const campaign=(await (await fetch(base+'/campaigns')).json())[0];

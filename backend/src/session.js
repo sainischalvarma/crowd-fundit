@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 
 const Session = mongoose.model('Session', new mongoose.Schema({
+  device:String, started:Date,
   ownerStamp: String,
   version: { type: Number, default: 0 },
   digest: { type: String, unique: true, required: true },
@@ -13,10 +14,12 @@ const hash = token => createHash('sha256').update(token).digest('hex');
 const cookieName = process.env.DEMO_MODE === '1' ? 'crowdfund_demo' : 'crowdfund_session';
 const options = { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/api' };
 
-async function startSession(res, user, remember, ownerHash) {
+async function startSession(res, user, remember, ownerHash, method='password') {
   const token = randomBytes(32).toString('hex');
   const maxAge = (remember ? 7 * 24 : 8) * 3600000;
-  await Session.create({ ownerStamp: ownerHash && hash(ownerHash), version: user.sessionVersion, digest: hash(token), user: user._id, expires: new Date(Date.now() + maxAge) });
+  const {record,deviceInfo}=require('./security');
+  await record(res.req,user,'Signed in with '+method,false,true);
+  await Session.create({ started:new Date(), device:deviceInfo(res.req).device, ownerStamp: ownerHash && hash(ownerHash), version: user.sessionVersion, digest: hash(token), user: user._id, expires: new Date(Date.now() + maxAge) });
   res.cookie(cookieName, token, remember ? { ...options, maxAge } : options);
   res.set('Cache-Control', 'no-store');
   return { _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role };
@@ -50,6 +53,7 @@ const authorize = (...roles) => async (req, res, next) => {
       if (!owner || user.email !== owner.email || session.ownerStamp !== hash(owner.hash)) return res.sendStatus(401);
     }
     if (roles.length && !roles.includes(user.role)) return res.sendStatus(403);
+    req.sessionId = session.id;
     req.user = user;
     res.set('Cache-Control', 'no-store');
     next();
@@ -65,4 +69,4 @@ async function endOtherSessions(req,res) {
   } catch { res.sendStatus(503); }
 }
 
-module.exports = { endOtherSessions, authorize, startSession, endSession };
+module.exports = { Session, endOtherSessions, authorize, startSession, endSession };

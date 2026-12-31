@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import {useRecords} from '../services/operations';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, RefreshCw } from 'lucide-react';
@@ -27,6 +28,21 @@ function useInbox(){
 
 export function NotificationBell(){
   const {query,user}=useInbox();
+  const client=useQueryClient();
+  const live=useRecords<{live:boolean}>('/profile/preferences',!!user).data?.live;
+  const id=user?.id;
+  useEffect(()=>{
+    if(!live||!id||typeof EventSource==='undefined')return;
+    const source=new EventSource(base+'/stream',{withCredentials:true});
+    const refresh=()=>void client.invalidateQueries({queryKey:['notifications',id]});
+    let connected=false;
+    source.onopen=()=>{
+      if(connected)refresh();
+      connected=true;
+    };
+    source.onmessage=refresh;
+    return ()=>source.close();
+  },[id,client,live]);
   if(!user) return null;
   const count=query.error?0:query.data?.filter(row=>!row.read).length || 0;
   return <Link className="icon-btn inbox-bell" aria-label={'Notifications, '+count+' unread'}
@@ -64,7 +80,7 @@ export default function Notifications(){
       <button disabled={query.isFetching} onClick={()=>{mutation.reset();void query.refetch();}}><RefreshCw size={15}/>Refresh inbox</button>
     </div>
     {query.error?<p role="alert">Inbox unavailable. Refresh to try again.</p>:query.isPending?<p role="status">Loading notifications…</p>:<>
-      <p>{pending.length} unread · Latest 50 updates · Refreshes every 30 seconds</p>
+      <p>{pending.length} unread · Latest 50 updates · Automatic refresh</p>
       <div className="inbox-tools">
         <button aria-pressed={!unread} onClick={()=>setUnread(false)}>All updates</button>
         <button aria-pressed={unread} onClick={()=>setUnread(true)}>Unread ({pending.length})</button>

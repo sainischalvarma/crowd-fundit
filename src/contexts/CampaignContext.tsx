@@ -15,6 +15,7 @@ export interface Campaign {
   tags: string[];
   creatorId: string;
   creatorName: string;
+  creatorPublic?: boolean;
   creatorVerified?: boolean;
   location?: string;
   evidenceReviewed?: boolean;

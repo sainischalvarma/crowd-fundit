@@ -50,6 +50,7 @@ function identityProviders(demo, env = process.env) {
   }
 
   return {
+    updates: direct && channels.includes('email') && !demo ? deliver : undefined,
     notify: direct && channels.includes('email') && !demo ? (target,action) =>
       deliver(target,'CrowdFundIt security alert',action+' at '+new Date().toUTCString()+
         '. If this was not you, open CrowdFundIt directly, review Security and sign out everywhere.') : undefined,

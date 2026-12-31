@@ -76,7 +76,7 @@ const CampaignDetails = () => {
           <div className="eyebrow">{example && 'Sample campaign · '}{campaign.category}</div>
           <h1>{campaign.title}</h1>
           <div className="organizer">
-            <span>By <strong>{campaign.creatorName}</strong></span>
+            <span>By <strong>{campaign.creatorPublic?<Link className="underline" to={'/creator/'+campaign.creatorId}>{campaign.creatorName}</Link>:campaign.creatorName}</strong></span>
             {campaign.creatorVerified && <span><BadgeCheck size={17}/>Creator documents reviewed</span>}
             {campaign.location && <span><MapPin size={16}/>{campaign.location}</span>}
           </div>

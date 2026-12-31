@@ -53,6 +53,7 @@ function createApp({ demo = false, practiceKeys, readiness = checkDatabase, prov
     windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: true,
     legacyHeaders: false, skipSuccessfulRequests: true
   }));
+  app.use('/api/profile',require('../routes/profile'));
   app.use('/api/notifications',express.json({limit:'8kb'}),require('../routes/notifications'));
   app.use('/api/support',express.json({limit:'8kb'}),require('../routes/support'));
   app.use('/api/admin', express.json({limit:'12kb'}), require('../routes/admin'));

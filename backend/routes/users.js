@@ -125,8 +125,12 @@ router.post('/login', async (req, res) => {
 router.put('/:id', authorize(), async (req, res) => {
   if (req.user.role !== 'admin' && req.user.id !== req.params.id) return res.sendStatus(403);
   const fields = {};
-  for (const key of ['name', 'bio', 'avatar']) {
-    if (typeof req.body?.[key] === 'string') fields[key] = req.body[key];
+  for (const key of ['name', 'bio']) {
+    if (typeof req.body?.[key] === 'string') {
+      const value=req.body[key].trim();
+      if(key==='name'?(!value||value.length>80):value.length>1500) return res.sendStatus(400);
+      fields[key]=value;
+    }
   }
   if (!Object.keys(fields).length) return res.sendStatus(400);
   try {

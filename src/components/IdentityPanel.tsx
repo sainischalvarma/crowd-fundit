@@ -36,7 +36,7 @@ function loadGoogle() {
   return script;
 }
 
-function GoogleButton({clientId,onCredential}:{clientId:string;onCredential:(credential:string)=>void}) {
+export function GoogleButton({clientId,onCredential}:{clientId:string;onCredential:(credential:string)=>void}) {
   const target=useRef<HTMLDivElement>(null);
   const callback=useRef(onCredential);
   callback.current=onCredential;
@@ -58,13 +58,13 @@ function GoogleButton({clientId,onCredential}:{clientId:string;onCredential:(cre
   return <div ref={target}>{failed && <p role="alert">Google sign-in unavailable. Choose another method.</p>}</div>;
 }
 
-interface Props { children?: ReactNode; signup?: boolean; linking?: boolean }
-export default function IdentityPanel({children,signup=false,linking=false}:Props) {
+interface Props { children?: ReactNode; signup?: boolean; linking?: boolean; channel?:'sms'|'email'; contact?:string; onLinked?:()=>void }
+export default function IdentityPanel({children,signup=false,linking=false,channel='sms',contact='',onLinked}:Props) {
   const {startVerifiedSession}=useAuth();
   const [options,setOptions]=useState<SignInOptions>();
-  const [method,setMethod]=useState<Method>(linking?'sms':'email');
+  const [method,setMethod]=useState<Method>(linking?channel:'email');
   const [country,setCountry]=useState<CountryCode>('IN');
-  const [value,setValue]=useState('');
+  const [value,setValue]=useState(contact);
   const [destination,setDestination]=useState('');
   const [pending,setPending]=useState<CodeRequest>();
   const [ticket,setTicket]=useState('');
@@ -107,6 +107,7 @@ export default function IdentityPanel({children,signup=false,linking=false}:Prop
     if('ticket' in result){setTicket(result.ticket);setPending(undefined);setCode('');return;}
     if(!result._id)throw new Error('Missing account details.');
     startVerifiedSession({id:result._id,name:result.name,email:result.email,phone:result.phone,role:result.role});
+    onLinked?.();
   }
   const liveSms=method==='sms' && options?.liveSms===true;
   const liveEmail=method==='email' && options?.liveEmail===true;
@@ -166,7 +167,7 @@ export default function IdentityPanel({children,signup=false,linking=false}:Prop
       <label>Verification code<input autoFocus autoComplete="one-time-code" className="otp-input" placeholder="000000" inputMode="numeric"
         value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,'').slice(0,6))}/></label>
       <p>{left?'Expires in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Code expired. Request a new code.'}</p>
-      <button className="btn-hero w-full" disabled={busy||code.length!==6||!left}>{busy?'Verifying…':linking?'Verify and link phone':'Verify and continue'}</button>
+      <button className="btn-hero w-full" disabled={busy||code.length!==6||!left}>{busy?'Verifying…':linking?'Confirm contact':'Verify and continue'}</button>
       <div className="resend"><button type="button" disabled={busy} onClick={reset}>Change {method==='sms'?'phone':'email'}</button>
         <button type="button" disabled={busy||wait>0} onClick={()=>void run(send)}>Resend{wait?' in '+wait+'s':' code'}</button></div>
     </form> : method==='password'?children:!available ? <p>{options?'This verification method is currently unavailable.':'Checking availability…'}</p> :
@@ -174,7 +175,7 @@ export default function IdentityPanel({children,signup=false,linking=false}:Prop
       {method==='sms'?<>
         <label>Country or region<select value={country} onChange={e=>setCountry(e.target.value as CountryCode)}>
           {countries.map(c=><option key={c.code} value={c.code}>{c.label} ({c.prefix})</option>)}</select></label>
-        <label>Phone number<input type="tel" autoComplete="tel" placeholder="Mobile number or +country code" value={value} onChange={e=>{
+        <label>Phone number<input type="tel" autoComplete="tel" placeholder="Mobile number or +country code" readOnly={!!contact} value={value} onChange={e=>{
           const input=e.target.value;
           setValue(input);
           if(input.trim().startsWith('+')){
@@ -182,7 +183,7 @@ export default function IdentityPanel({children,signup=false,linking=false}:Prop
             if(parsed?.country)setCountry(parsed.country);
           }
         }} required maxLength={35}/></label>
-      </>:<label>Email address<input type="email" autoComplete="email" placeholder="name@example.com" required value={value} maxLength={254} onChange={e=>setValue(e.target.value)}/></label>}
+      </>:<label>Email address<input type="email" autoComplete="email" placeholder="name@example.com" required readOnly={!!contact} value={value} maxLength={254} onChange={e=>setValue(e.target.value)}/></label>}
       <p className="code-help"><ShieldCheck size={16}/>{liveSms?'Real SMS via Twilio. Use your verified trial number. This uses your SMS allowance.':preview?'Practice only. Use fictional details. No message will be sent.':'One-time code · Valid for 5 minutes'}</p>
       <button disabled={busy} className="btn-hero w-full">{busy?'Requesting…':preview?'Get practice code':method==='sms'?'Send SMS code':'Send email code'} <ArrowRight size={17}/></button>
       {signup && <p>After verification, choose a donor or creator profile.</p>}

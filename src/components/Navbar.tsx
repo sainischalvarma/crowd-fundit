@@ -1,3 +1,4 @@
+import {useRecords} from '../services/operations';
 import { NotificationBell } from './Notifications';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
@@ -18,6 +19,7 @@ export function Brand() {
 
 export default function Navbar() {
   const { user, logout }=useAuth();
+  const avatar=useRecords<{avatar:string}>('/profile/photo',!!user,false).data?.avatar;
   const { resolvedTheme, setTheme }=useTheme();
   const [open,setOpen]=useState(false);
   const [notice,setNotice]=useState(false);
@@ -48,7 +50,7 @@ export default function Navbar() {
         {user && <NotificationBell/>}
         <Link to="/explore?saved=1" className="icon-btn hide-small" aria-label="Saved campaigns"><Heart size={19}/></Link>
         <button className="icon-btn" aria-label={dark?'Use light theme':'Use dark theme'} onClick={()=>setTheme(dark?'light':'dark')}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button>
-        {preview ? <Link className="btn-hero compact" to="/product-tour">Product tour</Link> : user ? <><Link className="portrait" to="/profile" aria-label="My profile">{user.name[0]}</Link><button className="icon-btn hide-small" aria-label="Sign out" onClick={logout}><LogOut size={18}/></button></> :
+        {preview ? <Link className="btn-hero compact" to="/product-tour">Product tour</Link> : user ? <><Link className="portrait" to="/profile" aria-label="My profile">{avatar?<img className="rounded-full w-full h-full object-cover" src={avatar} alt=""/>:user.name[0]}</Link><button className="icon-btn hide-small" aria-label="Sign out" onClick={logout}><LogOut size={18}/></button></> :
           <><Link className="signin" to="/login">Log in</Link><Link className="btn-hero compact" to="/signup">Sign up <ArrowUpRight size={17}/></Link></>}
         <button className="icon-btn burger" aria-controls="site-links" aria-expanded={open} aria-label="Menu" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
       </div>

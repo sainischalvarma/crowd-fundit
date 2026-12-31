@@ -15,6 +15,7 @@ const cookieName = process.env.DEMO_MODE === '1' ? 'crowdfund_demo' : 'crowdfund
 const options = { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/api' };
 
 async function startSession(res, user, remember, ownerHash, method='password') {
+  if(user.inactive) await User.updateOne({_id:user._id,sessionVersion:user.sessionVersion},{$set:{inactive:false}});
   const token = randomBytes(32).toString('hex');
   const maxAge = (remember ? 7 * 24 : 8) * 3600000;
   const {record,deviceInfo}=require('./security');
@@ -46,13 +47,14 @@ const authorize = (...roles) => async (req, res, next) => {
   try {
     const key = digest(req);
     const session = key && await Session.findOne({ digest: key, expires: { $gt: new Date() } });
-    const user = session && await User.findById(session.user).select('name email phone role suspended sessionVersion');
-    if (!user || user.suspended || user.sessionVersion !== session.version) return res.sendStatus(401);
+    const user = session && await User.findById(session.user).select('name email phone role suspended sessionVersion inactive');
+    if (!user || user.inactive || user.suspended || user.sessionVersion !== session.version) return res.sendStatus(401);
     if (user.role === 'admin') {
       const owner = await req.app.locals.owner();
       if (!owner || user.email !== owner.email || session.ownerStamp !== hash(owner.hash)) return res.sendStatus(401);
     }
     if (roles.length && !roles.includes(user.role)) return res.sendStatus(403);
+    req.sessionStarted=session.started;
     req.sessionId = session.id;
     req.user = user;
     res.set('Cache-Control', 'no-store');

@@ -25,6 +25,7 @@ import {usePlatform} from './services/operations';
 const Support=lazy(()=>import('./pages/Support'));
 const Security = lazy(() => import("./pages/Security"));
 const Recovery = lazy(() => import("./pages/Recovery"));
+const PublicCreator = lazy(() => import("./pages/PublicCreator"));
 const Profile = lazy(() => import("./pages/Profile"));
 import NotFound from "./pages/NotFound";
 
@@ -167,6 +168,7 @@ const AppContent = () => {
                 <CampaignDetails />
               }
             />
+            <Route path="/creator/:id" element={<PublicCreator/>}/>
             <Route
               path="/profile"
               element={

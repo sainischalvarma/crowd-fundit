@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X, Check, Info } from 'lucide-react';
 import { processPayment, paymentMethods, PaymentMethod } from '../services/paymentService';
 import { useCampaigns } from '../contexts/CampaignContext';
-import { anonymousDefault } from '../services/donorPreferences';
+import { useRecords } from '../services/operations';
 import { useAuth } from '../contexts/AuthContext';
 
 interface PaymentModalProps {
@@ -16,7 +16,9 @@ interface PaymentModalProps {
 
 const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle, campaignImage }: PaymentModalProps) => {
   const minimum=usePlatform()?.minimum??1;
-  const [anonymous,setAnonymous] = useState(true);
+  const defaults=useRecords<{anonymous:boolean}>('/profile/preferences',isOpen);
+  const [choice,setAnonymous] = useState<boolean>();
+  const anonymous=choice??defaults.data?.anonymous??true;
   const [message,setMessage] = useState('');
   const [amount, setAmount] = useState('');
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>(paymentMethods[0]);
@@ -63,7 +65,7 @@ const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle, campaignImag
   const resetModal = () => {
     setErrorMessage('');
     setSelectedMethod(paymentMethods[0]);
-    setAmount('');setAnonymous(true);setMessage('');
+    setAmount('');setAnonymous(undefined);setMessage('');
     setShowSuccess(false);
     setTransactionId('');
     setIsProcessing(false);
@@ -73,7 +75,7 @@ const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle, campaignImag
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!isOpen) return;
-    setAnonymous(anonymousDefault(user?.id));
+    setAnonymous(undefined);
     const node=dialog.current;
     node?.showModal();
     return () => node?.close();
@@ -129,7 +131,7 @@ const PaymentModal = ({ isOpen, onClose, campaignId, campaignTitle, campaignImag
             <label>Message for the creator (optional)
               <input type="text" placeholder="Write a note of encouragement" maxLength={300} value={message} onChange={e=>setMessage(e.target.value)}/>
             </label>
-            <label className="checkout-privacy"><input type="checkbox" checked={anonymous} onChange={e=>setAnonymous(e.target.checked)}/> Hide my name from the creator</label>
+            <label className="checkout-privacy"><input type="checkbox" disabled={defaults.isLoading} checked={anonymous} onChange={e=>setAnonymous(e.target.checked)}/> Hide my name from the creator</label>
           </fieldset>
           {errorMessage && <p className="text-destructive my-4" role="alert">{errorMessage}</p>}
           <div className="checkout-total" aria-live="polite">

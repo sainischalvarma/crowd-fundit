@@ -15,6 +15,7 @@ export interface Campaign {
   goalAmount?: number;
   currentAmount?: number;
   creatorName?: string;
+  creatorPublic?: boolean;
   creatorVerified?: boolean;
   shortDescription?: string;
   images?: string[];
@@ -88,7 +89,7 @@ export async function identity<T>(path: string, body?: object): Promise<T> {
     const messages: Record<number,string>={
       400:'Check the details and try again.',
       401:'Verification failed or expired. Check your code or start again.',
-      403:details?.reason==='use_google'?'Sign in with Google for this account.':details?.reason==='use_email'?'Use an email code for this Google address.':'Use your password to sign in to this account.',
+      403:path==='link/google'?'Use the Gmail or Workspace account matching your profile.':details?.reason==='use_google'?'Sign in with Google for this account.':details?.reason==='use_email'?'Use an email code for this Google address.':'Use your password to sign in to this account.',
       409:path==='send'||path==='link/send'?'Delivery settings changed. No code was sent. Refresh the page and try again.':'This contact is already in use. Sign in with the original method.',
       429:'Too many attempts. Please wait before trying again.',
       503:'This method is unavailable. Try another sign-in option.'
@@ -166,6 +167,7 @@ class ApiService {
         endDate: campaign.endDate,
         images: campaign.images?.length ? campaign.images : [campaign.image || campaign.imageUrl || defaultImage],
         location: campaign.location, evidenceReviewed: campaign.evidenceReviewed,
+        creatorPublic: campaign.creatorPublic === true,
         creatorVerified: campaign.creatorVerified === true,
         creatorName: campaign.creatorName || campaign.creator,
         creatorId: campaign.creator,

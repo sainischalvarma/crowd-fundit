@@ -61,6 +61,7 @@ async function record(req,user,action,alert=false,login=false) {
     }
   }
   await Activity.create({user:user._id,action,alert,...info});
+  if(alert)await require('./updates').notify(req,user._id);
   if(alert && user.email && !req.app.locals.demo && req.app.locals.providers.notify) {
     try {
       if(await count('alert',user.id,3600)<=5)

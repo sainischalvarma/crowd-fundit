@@ -1,3 +1,4 @@
+const {notify}=require('../src/updates');
 const {textKeys,screen}=require('../src/campaignChecks');
 const Evidence = require('../models/CampaignEvidence');
 const Verification = require('../models/Verification');
@@ -46,9 +47,10 @@ router.post('/received/:id/thanks', authorize('creator'), async (req,res)=>{
   if (typeof text !== 'string' || !text.trim() || text.length > 300) return res.sendStatus(400);
   try {
     const ids = await Campaign.find({creator:req.user.id}).distinct('_id');
-    const result = await Donation.updateOne({_id:req.params.id,campaign:{$in:ids},thanks:{$exists:false}},
+    const result = await Donation.findOneAndUpdate({_id:req.params.id,campaign:{$in:ids},thanks:{$exists:false}},
       {$set:{thanks:text.trim()}});
-    res.sendStatus(result.modifiedCount ? 204 : 409);
+    if(result)await notify(req,result.donor,'giving');
+    res.sendStatus(result ? 204 : 409);
   } catch { res.sendStatus(500); }
 });
 
@@ -108,6 +110,7 @@ router.post('/:id/review', authorize('admin'), async (req, res) => {
       return updated;
     });
     if (!row) return res.sendStatus(409);
+    await Promise.all([notify(req,row.creator,'reviews'),notify(req,req.user.id)]);
     res.json({ id: row.id, status: row.status });
   } catch {
     res.sendStatus(500);
@@ -120,7 +123,9 @@ async function withVerification(campaigns) {
   const approvals=ids.length ? await Verification.find({creator:{$in:ids},status:'approved'})
     .select('creator displayName').lean() : [];
   const names=new Map(approvals.map(row=>[String(row.creator),row.displayName]));
-  return campaigns.map(row=>({...row.toObject(),creatorVerified:names.has(row.creator) && names.get(row.creator)===row.creatorName}));
+  const published=new Set((await require('../models/User').find({_id:{$in:ids},role:'creator',
+    inactive:{$ne:true},suspended:{$ne:true},'profile.publicPage':true}).distinct('_id')).map(String));
+  return campaigns.map(row=>({...row.toObject(),creatorPublic:published.has(row.creator),creatorVerified:names.has(row.creator) && names.get(row.creator)===row.creatorName}));
 }
 
 // Get all campaigns
@@ -155,6 +160,7 @@ router.post('/', authorize('creator'), policy, async (req, res) => {
     const campaign = new Campaign({ ...textKeys({title,description}), status: 'pending', title: title.trim(), description, shortDescription, goal, goalAmount: goal,
       category, endDate, image, images, tags, rewards, creator: req.user.id, creatorName: req.user.name });
     await campaign.save();
+    await notify(req,req.user.id);
     const result=campaign.toObject();
     delete result.titleKey;
     delete result.storyKey;
@@ -185,6 +191,7 @@ router.put('/:id', manage, policy, async (req, res) => {
     const campaign = await Campaign.findOneAndUpdate(filter, { $set: { ...data, status: 'pending' } },
       { returnDocument: 'after', runValidators: true });
     if (!campaign) return res.status(404).json({ error: 'Campaign not found' });
+    await notify(req,campaign.creator);
     res.json(campaign);
   } catch (error) {
     res.status(400).json({ error: 'Campaign request failed' });
@@ -247,6 +254,7 @@ router.post('/:id/donate', authorize('creator','donor'), policy, async (req, res
       return saved;
     });
     if (!campaign) return res.status(409).json({ error: 'Campaign unavailable or closed' });
+    await Promise.all([notify(req,campaign.creator,'giving'),notify(req,req.user.id,'giving')]);
     res.json(campaign);
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'Duplicate contribution' });

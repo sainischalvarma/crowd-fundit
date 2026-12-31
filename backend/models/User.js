@@ -17,7 +17,13 @@ const userSchema = new mongoose.Schema({
   moderation: { select: false, type: [{
     reviewer: mongoose.Schema.Types.ObjectId, action: String, reason: String, at: Date
   }] },
-  avatar: { type: String },
+  avatar: { type:String,select:false },
+  inactive:{type:Boolean,default:false},
+  profile:{select:false,type:new mongoose.Schema({
+    city:String,region:String,country:String,website:String,instagram:String,linkedin:String,
+    language:String,publicPage:Boolean,showLocation:Boolean,anonymous:Boolean,
+    reviews:Boolean,giving:Boolean,support:Boolean,live:Boolean
+  },{_id:false})},
   bio: { type: String },
   totalDonated: { type: Number, default: 0 },
   totalRaised: { type: Number, default: 0 },

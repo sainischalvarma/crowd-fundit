@@ -235,9 +235,12 @@ test('mobile creator submits, revises and receives approval', async t => {
   await click(donor,'Download card');
   assert.equal((await badge).suggestedFilename(),'achievement.svg');
   await donorTab('Settings');
+  const privacySaved=donor.waitForResponse(r=>r.url().endsWith('/api/profile')&&r.request().method()==='POST'&&r.ok());
   await donor.getByLabel(/Hide my name from creators/).uncheck();
+  await privacySaved;
   await donor.goto(origin+'/campaign/'+campaign.id);
   await click(donor,'Back this project');
+  await donor.locator('.checkout-privacy input:enabled:not(:checked)').waitFor();
   assert.equal(await donor.getByLabel('Hide my name from the creator').isChecked(),false);
   await donor.goto(origin+'/donor-dashboard?tab=settings');
   await click(donor,'Sign out other sessions');
@@ -302,7 +305,10 @@ test('mobile creator submits, revises and receives approval', async t => {
   if(process.env.ADMIN_PREVIEW_DIR)await admin.screenshot({
     path:require('node:path').join(process.env.ADMIN_PREVIEW_DIR,'owner-report.png'),fullPage:true
   });
+  const inboxUpdate=donor.waitForResponse(async response=>response.url().endsWith('/api/notifications') &&
+    response.ok() && (await response.json()).some(event=>event.title==='Support replied'),{timeout:10000});
   await click(admin,'Send reply');
+  await inboxUpdate;
   await visible(admin,'Reply sent.');
   await admin.getByRole('link',{name:/Inspect Practice library/}).click();
   await admin.locator('select[name=action]').selectOption('pause');
@@ -319,6 +325,17 @@ test('mobile creator submits, revises and receives approval', async t => {
   await donor.locator('.ops summary').first().click();
   await visible(donor,'We are investigating this report.');
   for(const page of [donor,admin]) assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await creator.goto(origin+'/profile');
+  await creator.getByLabel('Your story').waitFor();
+  assert.ok(await creator.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await creator.getByLabel('Your story').fill('Our fictional library project');
+  await creator.getByRole('button',{name:'Save profile'}).click();
+  await creator.getByText('Profile saved.').waitFor();
+  await creator.getByLabel('Publish my creator page').check();
+  const creatorPreview=creator.getByRole('link',{name:'View public page'});
+  await creatorPreview.click();
+  await creator.getByText('Our fictional library project').waitFor();
+  assert.ok(await creator.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await creator.goto(origin+'/profile');
   await creator.getByRole('link',{name:/Account security/}).click();
   await click(creator,'Change password');

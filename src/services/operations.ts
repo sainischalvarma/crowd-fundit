@@ -16,10 +16,10 @@ export async function call<T=void>(path:string,body?:object,signal?:AbortSignal)
   } as Record<number,string>)[result.status] || 'Service unavailable. Please retry.');
   return result.status===204?undefined as T:result.json();
 }
-export function useRecords<T>(path:string,enabled=true){
+export function useRecords<T>(path:string,enabled=true,refresh:number|false=30000){
   const {user}=useAuth();
   return useQuery({queryKey:['operations',user?.id,path],gcTime:0,retry:false,
-    enabled:enabled && import.meta.env.MODE!=='showcase',refetchInterval:30000,staleTime:10000,
+    enabled:enabled && import.meta.env.MODE!=='showcase',refetchInterval:refresh,staleTime:10000,
     queryFn:({signal})=>call<T>(path,undefined,signal)});
 }
 export function usePlatform(){

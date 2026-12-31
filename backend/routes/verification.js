@@ -1,3 +1,4 @@
+const {notify}=require('../src/updates');
 const express = require('express');
 const multer = require('multer');
 const { rateLimit } = require('express-rate-limit');
@@ -66,6 +67,7 @@ function verificationRouter(demo,practiceKey) {
       revision,kind,documents,fingerprints,status:'pending',displayName:req.user.name,
       submittedAt:new Date(),expiresAt:new Date(Date.now()+7*86400000)
     }},{upsert:true,runValidators:true,returnDocument:'after'});
+    await Promise.all([notify(req,'owner','reviews'),notify(req,req.user.id,'reviews')]);
     res.status(201).json(summary(row));
   }));
   router.get('/queue',admin,safe(async(req,res)=>{
@@ -97,6 +99,7 @@ function verificationRouter(demo,practiceKey) {
       $push:{decisions:{reviewer:req.user._id,at:new Date(),status:decision,note:note.trim(),revision:req.params.revision}}
     },{returnDocument:'after',runValidators:true});
     if (!row)return res.sendStatus(409);
+    await Promise.all([notify(req,row.creator,'reviews'),notify(req,req.user.id)]);
     res.json(summary(row));
   }));
   return router;

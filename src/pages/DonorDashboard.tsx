@@ -5,7 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Award, Bell, ChartColumn, Compass, Heart, LayoutDashboard, Newspaper, Settings, Wallet } from 'lucide-react';
 import { apiService, API_BASE_URL, type Contribution } from '../services/api';
-import { anonymousDefault } from '../services/donorPreferences';
+
 import { useAuth } from '../contexts/AuthContext';
 import { useSaved } from '../hooks/useSaved';
 import { useCampaigns, type Campaign } from '../contexts/CampaignContext';
@@ -27,8 +27,8 @@ const link=(key:Tab)=>'/donor-dashboard?tab='+key;
 const days=(c:Campaign)=>Math.ceil((Date.parse(c.endDate)-Date.now())/86400000);
 const open=(c:Campaign)=>c.status==='active' && days(c)>0 && c.currentAmount<c.goalAmount;
 
-function Preferences({id,creator}:{id:string;creator:boolean}) {
-  const [anonymous,setAnonymous]=useState(()=>anonymousDefault(id));
+function Preferences({creator}:{creator:boolean}) {
+
   const [confirm,setConfirm]=useState(false);
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState('');
@@ -48,13 +48,6 @@ function Preferences({id,creator}:{id:string;creator:boolean}) {
   return <>
     <section className="creator-panel space-y-4">
       <h2>Privacy and access</h2>
-      <label className="flex gap-2 items-center"><input type="checkbox" checked={anonymous} onChange={e=>{
-        try {
-          localStorage.setItem('show-name-'+id,e.target.checked?'no':'yes');
-          setAnonymous(e.target.checked);
-          setNotice('Preference saved on this device. You can change it for each donation.');
-        } catch {setNotice('This browser could not save the preference.');}
-      }}/>Hide my name from creators by default on this device</label>
       <button disabled={busy} onClick={()=>void change('logout-others')}>Sign out other sessions</button>
       <p role="status">{notice}</p>
       {creator?<Link to="/creator-dashboard">Return to fundraising →</Link>:<details>
@@ -153,7 +146,7 @@ export default function DonorDashboard(){
       })}
     </WorkspaceNav>
     <div className="dash-content creator-content">
-      {tab==='notifications'?<Notifications/>:tab==='settings'?<Preferences key={user.id} id={user.id} creator={user.role==='creator'}/>:
+      {tab==='notifications'?<Notifications/>:tab==='settings'?<Preferences key={user.id} creator={user.role==='creator'}/>:
         error?<p role="alert">Could not load your donations. Use Refresh to try again.</p>:
         data?<Workspace key={user.id} tab={tab} rows={data} id={user.id}/>:<p role="status">Loading donations…</p>}
     </div>

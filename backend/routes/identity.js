@@ -49,14 +49,18 @@ function identityRouter(demo, providers=identityProviders(demo)) {
     if (!providers.channels.includes(channel)) return res.sendStatus(503);
     if (demo && channel==='sms' && (req.body.liveSms===true)!==Boolean(providers.liveSms)) return res.sendStatus(409);
     if (demo && channel==='email' && (req.body.liveEmail===true)!==Boolean(providers.liveEmail)) return res.sendStatus(409);
-    if (req.user && (req.user.role==='admin' || channel!=='sms')) return res.sendStatus(403);
+    if (req.user) {
+      const existing=channel==='sms'?req.user.phone:req.user.email;
+      if(req.user.role==='admin' ? channel!=='email'||target!==req.user.email : channel==='email'&&target===(await req.app.locals.owner())?.email)return res.sendStatus(403);
+      if(existing && existing!==target)return res.sendStatus(409);
+    }
     const current=await User.findOne(channel==='email'?{email:target}:{phone:target}).select('sessionVersion');
     const id=token();
     const now=new Date();
     try {
       await Challenge.findOneAndUpdate({ key:'otp:'+target, retryAt:{$lte:now} },
         { $set:{ token:digest(id),channel,target,owner:reset?'reset':req.user?.id || '',attempts:0,
-          account:current?.id || '',version:current?.sessionVersion || 0,
+          account:current?.id || '',version:req.user?.sessionVersion ?? (current?.sessionVersion || 0),
           expires:expires(),retryAt:new Date(Date.now()+60000) },$unset:{proof:1} },
         {upsert:true});
     } catch(error) {
@@ -64,7 +68,7 @@ function identityRouter(demo, providers=identityProviders(demo)) {
       throw error;
     }
     const {emailFooter}=channel==='email'?await require('../src/operations').settings():{};
-    const result=await providers.send(channel,target,reset?'password reset':'sign-in',emailFooter);
+    const result=await providers.send(channel,target,reset?'password reset':req.user?'contact verification':'sign-in',emailFooter);
     await Challenge.updateOne({token:digest(id)},{$set:{proof:result.proof}});
     const live=channel==='sms'?providers.liveSms:providers.liveEmail;
     res.json({challenge:id, expiresIn:300, retryAfter:60, ...(demo && !live ? {preview:result.preview}: {})});
@@ -124,9 +128,13 @@ function identityRouter(demo, providers=identityProviders(demo)) {
       return res.sendStatus(204);
     }
     if (req.user) {
-      if (row.channel!=='sms' || req.user.role==='admin') return res.sendStatus(403);
-      const updated=await User.findOneAndUpdate({_id:req.user._id,phone:{$exists:false}},
-        {$set:{phone:row.target,...(!demo && {phoneVerifiedAt:new Date()})}},{returnDocument:'after'}).select('name email phone role');
+      const field=row.channel==='sms'?'phone':'email';
+      if(req.user.role==='admin' ? field!=='email'||row.target!==req.user.email : field==='email'&&row.target===(await req.app.locals.owner())?.email)return res.sendStatus(403);
+      if(row.account && row.account!==req.user.id)return res.sendStatus(409);
+      const updated=await User.findOneAndUpdate({_id:req.user._id,sessionVersion:row.version,
+        $or:[{[field]:{$exists:false}},{[field]:row.target}]},
+        {$set:{[field]:row.target,...(!demo && {[field+'VerifiedAt']:new Date()})}},{returnDocument:'after'}).select('name email phone role');
+      if(updated&&!demo)await record(req,updated,'Verified '+field,true);
       if (!updated) return res.sendStatus(409);
       return res.json(updated);
     }
@@ -157,7 +165,7 @@ function identityRouter(demo, providers=identityProviders(demo)) {
     res.cookie(cookie,nonce,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/api/identity',maxAge:300000});
     res.json({nonce});
   }));
-  router.post('/google',verifyLimit,verifyShared,safe(async(req,res)=>{
+  const google=safe(async(req,res)=>{
     if (!providers.clientId) return res.sendStatus(503);
     const nonce=req.headers.cookie?.split(';').map(p=>p.trim()).find(p=>p.startsWith(cookie+'='))?.slice(cookie.length+1);
     const credential=req.body?.credential;
@@ -169,8 +177,18 @@ function identityRouter(demo, providers=identityProviders(demo)) {
     if (!await Challenge.findOneAndDelete({key:'google:'+digest(nonce),expires:{$gt:new Date()}})) return res.sendStatus(401);
     // Third-party addresses may have changed owners since Google first verified them.
     if (!email.endsWith('@gmail.com') && !profile.hd) return res.status(403).json({reason:'use_email'});
+    if(req.user){
+      if(demo||req.user.role==='admin'||req.user.email!==email)return res.sendStatus(403);
+      const linked=await User.findOneAndUpdate({_id:req.user._id,email,sessionVersion:req.user.sessionVersion,
+        googleId:{$exists:false}},{$set:{googleId:profile.sub,emailVerifiedAt:new Date()}});
+      if(!linked)return res.sendStatus(409);
+      await record(req,linked,'Connected Google',true);
+      return res.json({linked:true});
+    }
     return finish(res,{googleId:profile.sub,email});
-  }));
+  });
+  router.post('/google',verifyLimit,verifyShared,google);
+  router.post('/link/google',authorize(),verifyLimit,verifyShared,google);
   return router;
 }
 

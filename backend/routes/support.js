@@ -1,3 +1,4 @@
+const {notify}=require('../src/updates');
 const router=require('express').Router();
 const mongoose=require('mongoose');
 const {authorize}=require('../src/session');
@@ -34,6 +35,7 @@ router.post('/',limit('tickets',40,8),safe(async(req,res)=>{
   }
   const row=await Ticket.create({requester:req.user._id,campaign,subject:subject.trim(),
     priority:campaign?'High':'Normal',messages:[{owner:false,text:message.trim()}]});
+  await notify(req,'owner','support');
   res.status(201).json({id:row.id});
 }));
 router.post('/:id',limit('replies',100,50),safe(async(req,res)=>{
@@ -48,8 +50,9 @@ router.post('/:id',limit('replies',100,50),safe(async(req,res)=>{
         $set:admin?{priority,status}:{status:'Open'}},{session});
     if(!row) return false;
     if(admin) await audit(req,row.campaign?'Report':'Support',row.id,'Replied · '+status,priority,session);
-    return true;
+    return row;
   });
+  if(changed)await Promise.all([notify(req,admin?changed.requester:'owner','support'),notify(req,req.user.id)]);
   res.sendStatus(changed?204:409);
 }));
 module.exports=router;

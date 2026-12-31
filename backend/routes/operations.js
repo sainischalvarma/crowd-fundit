@@ -1,3 +1,4 @@
+const {notify}=require('../src/updates');
 // Mounted after the owner guard in admin.js.
 const router=require('express').Router();
 const mongoose=require('mongoose');
@@ -72,6 +73,7 @@ router.post('/projects/:id',reason,safe(async(req,res)=>{
   const update=action==='pause'?{status:'paused',featured:false}:action==='resume'?{status:'active'}:{featured:action==='feature'};
   const changed=await Campaign.findOneAndUpdate(filter,{$set:update,
     $push:{reviews:{decision:action,reviewer:req.user._id,note:req.reason,at:new Date()}}});
+  if(changed)await notify(req,changed.creator,'reviews');
   res.sendStatus(changed?204:409);
 }));
 router.get('/settings',safe(async(req,res)=>res.json(await settings())));

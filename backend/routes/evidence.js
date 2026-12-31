@@ -1,3 +1,4 @@
+const {notify}=require('../src/updates');
 const {checkLocation,evidenceKey,screen}=require('../src/campaignChecks');
 const express = require('express');
 const multer = require('multer');
@@ -66,6 +67,7 @@ function evidenceRouter(demo,practiceKey) {
           return true;
         });
         if(!saved) return res.sendStatus(409);
+        await Promise.all([notify(req,'owner','reviews'),notify(req,req.user.id,'reviews')]);
         res.sendStatus(201);
       } catch(error) {
         if(error.code===11000) return res.sendStatus(409);

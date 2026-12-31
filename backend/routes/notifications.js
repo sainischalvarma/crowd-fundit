@@ -1,3 +1,4 @@
+const {notify}=require('../src/updates');
 const router = require('express').Router();
 const { authorize } = require('../src/session');
 const User = require('../models/User');
@@ -7,6 +8,7 @@ const Evidence = require('../models/CampaignEvidence');
 const Verification = require('../models/Verification');
 
 router.use(authorize());
+router.get('/stream',require('../src/updates').stream);
 const limit = 50;
 const latest = query => query.sort({createdAt:-1}).limit(limit).lean();
 const rupees = n => '₹'+n.toLocaleString('en-IN');
@@ -114,6 +116,7 @@ router.post('/read',async(req,res,next)=>{
     const keep={$filter:{input:{$ifNull:['$readEvents',[]]},as:'key',cond:{$not:[{$in:['$$key',ids]}]}}};
     const update=read?{$concatArrays:[keep,[...new Set(ids)]]}:keep;
     await User.updateOne({_id:req.user.id},[{$set:{readEvents:{$slice:[update,-500]}}}],{updatePipeline:true,timestamps:false});
+    await notify(req,req.user.id);
     res.sendStatus(204);
   } catch(error){next(error);}
 });

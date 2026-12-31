@@ -36,7 +36,7 @@ Use a creator account at /creator-dashboard. Fundraising shows incoming contribu
 
 ### Donor workspace
 
-At /donor-dashboard, use My donations or My impact to search and export records by UTC year and month. Notifications show thank-you notes, completed campaigns and saved campaigns ending within seven days. Saved campaigns and the default name visibility setting are browser-local. Settings also lets a donor sign out other devices or explicitly switch to creator access, keeping the account ID and donor workspace. Practice downloads are simulated records only.
+At /donor-dashboard, use My donations or My impact to search and export records by UTC year and month. Notifications show thank-you notes, completed campaigns and saved campaigns ending within seven days. Saved campaigns stay in this browser. The anonymous donation default follows your account across devices and can be changed at checkout. Settings also lets a donor sign out other devices or explicitly switch to creator access, keeping the account ID and donor workspace. Practice downloads are simulated records only.
 
 ### Campaign evidence
 
@@ -56,7 +56,15 @@ Flags need explicit acknowledgement before approval, and a changed screening res
 
 ### In-app notifications
 
-Open the bell after signing in. The inbox shows up to 50 recent updates from the account's current activity and refreshes every 30 seconds while the app is open. The admin inbox lists outstanding review requests. These disappear after review or expiry. The donor and creator inboxes include giving updates, and creators also see fundraising and verification events. Marking messages as read or unread updates the signed-in account. Saved campaign reminders are device-local and separate from the unread count. This feature does not send email, SMS or browser push messages.
+Open the bell after signing in. The inbox shows up to 50 recent updates from the account's current activity and refreshes every 30 seconds while the app is open. The admin inbox lists outstanding review requests. These disappear after review or expiry. The donor and creator inboxes include giving updates, and creators also see fundraising and verification events. Marking messages as read or unread updates the signed-in account. Saved campaign reminders are device-local and separate from the unread count. Authenticated event streams refresh the inbox on changes. Connections renew every 25 seconds. Each process checks MongoDB for cross-instance signals every four seconds when connected. The 30-second refresh also covers offline gaps. Streams carry no message contents.
+
+## Profiles and email updates
+
+At /profile, users can add or verify missing contacts with codes. Admin verification is limited to the configured owner email and cannot start an admin session. Google linking requires a matching Gmail or Workspace address outside practice mode. Existing contacts cannot be overwritten. Photos are converted to square JPEGs with metadata removed. Only opted-in creators have a public /creator/:id page. A separate location switch controls city, region and country.
+
+Optional review, support and giving emails require opt-in and a verified address. Brevo or SendGrid uses the existing direct email configuration. Practice mode never sends these updates. English, Telugu and Hindi apply to optional email copy. Delivery is best effort, with a rolling volume check and no retry worker. Inbox records remain available if delivery fails. Security alerts are independent.
+
+Profile export omits credentials and uploaded evidence. Closing a non-admin account requires a session under five minutes old and the password if one exists. Pending, active or paused campaigns block closure. Deactivation ends sessions and hides the page until sign-in. Permanent deletion keeps anonymized donation history, completed campaigns and administrative audit records.
 
 ## Owner dashboard
 

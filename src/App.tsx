@@ -2,8 +2,6 @@ import Tour from './pages/Tour';
 import { lazy, Suspense } from 'react';
 import Information from './pages/Information';
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
@@ -180,15 +178,12 @@ const AppContent = () => {
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <AuthProvider>
-          <CampaignProvider>
-            <AppContent />
-          </CampaignProvider>
-        </AuthProvider>
-      </TooltipProvider>
+      <Toaster />
+      <AuthProvider>
+        <CampaignProvider>
+          <AppContent />
+        </CampaignProvider>
+      </AuthProvider>
     </ThemeProvider>
   </QueryClientProvider>
 );

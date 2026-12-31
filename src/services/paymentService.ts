@@ -39,14 +39,3 @@ export const processPayment = async (request: PaymentRequest): Promise<PaymentRe
     receipt: 'Demo contribution of ₹' + request.amount
   };
 };
-
-// Generate payment receipt
-export const generateReceipt = (transactionId: string, amount: number, campaignTitle: string) => {
-  return {
-    id: transactionId,
-    amount,
-    campaignTitle,
-    timestamp: new Date().toISOString(),
-    status: 'completed'
-  };
-};

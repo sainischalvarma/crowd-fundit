@@ -32,3 +32,6 @@ dist-ssr
 
 .vercel/
 .crowdfundit-practice/
+
+# Local, machine-specific Atlas provisioning helper
+/backend/src/setupAtlas.js

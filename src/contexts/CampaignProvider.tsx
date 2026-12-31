@@ -11,14 +11,7 @@ export const CampaignProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setLoading(true);
     try {
       if (import.meta.env.MODE==='showcase') {
-        setCampaigns([{
-          id:'reading-room', title:'Community reading room', category:'Education',
-          creatorId:'sample', creatorName:'Demo Library', images:[], rewards:[], tags:[],
-          goalAmount:25000, currentAmount:14500, backersCount:24, status:'active',
-          shortDescription:'Help a neighbourhood reading room buy books and desks.',
-          fullDescription:'This fictional project illustrates how a campaign works. The sample budget includes books, desks and shelves for an after-school reading space.',
-          createdAt:new Date(0).toISOString(),endDate:new Date(Date.now()+30*86400000).toISOString()
-        }]);
+        setCampaigns([]);
       } else setCampaigns(await apiService.getCampaigns());
       setLoadError(false);
     } catch {

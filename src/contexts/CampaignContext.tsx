@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 
 export interface Campaign {
+  sample?: boolean;
   id: string;
   title: string;
   shortDescription: string;

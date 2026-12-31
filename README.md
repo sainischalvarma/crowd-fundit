@@ -16,6 +16,22 @@ CrowdFundIt is a crowdfunding application built with React, TypeScript, Express 
 
 The app supports password sign-in, Google sign-in and one-time codes by email or SMS. Available options depend on the server configuration.
 
+## Explore the app
+
+[Product tour](https://crowd-fundit.vercel.app/product-tour) · [Explore campaigns](https://crowd-fundit.vercel.app/explore) · [Reading room example](https://crowd-fundit.vercel.app/campaign/reading-room) · [Sign in](https://crowd-fundit.vercel.app/login) · [Create an account](https://crowd-fundit.vercel.app/signup)
+
+The product tour and sample campaigns use fictional data. You can view them without an account. Samples are excluded from live totals and cannot receive donations.
+
+### Dashboard previews
+
+Select a screenshot to see the corresponding tour screen. Live dashboards require the appropriate account role.
+
+| [Creator](https://crowd-fundit.vercel.app/creator-dashboard) | [Donor](https://crowd-fundit.vercel.app/donor-dashboard) | [Admin](https://crowd-fundit.vercel.app/admin-dashboard) |
+| --- | --- | --- |
+| [![Creator overview](public/tour/creator.png)](https://crowd-fundit.vercel.app/product-tour?view=creator) | [![Donor overview](public/tour/donor.png)](https://crowd-fundit.vercel.app/product-tour?view=donor) | [![Admin overview](public/tour/admin.png)](https://crowd-fundit.vercel.app/product-tour?view=admin) |
+
+[Create a campaign](https://crowd-fundit.vercel.app/create-campaign) · [Admin sign-in](https://crowd-fundit.vercel.app/admin) · [Privacy](https://crowd-fundit.vercel.app/privacy) · [Terms](https://crowd-fundit.vercel.app/terms)
+
 ## Run a local demo
 
 Use Node.js 22.13 or newer in the Node 22 series and npm. From the repository root, install both sets of dependencies.

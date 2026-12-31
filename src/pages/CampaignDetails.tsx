@@ -1,3 +1,4 @@
+import { samples } from '../sampleCampaigns';
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Clock, Heart, ArrowLeft, BadgeCheck, Link2, MapPin, HandHeart, ArrowRight } from 'lucide-react';
@@ -15,7 +16,8 @@ const CampaignDetails = () => {
   const { getCampaignById, loading, loadError } = useCampaigns();
   const { user } = useAuth();
   const saved = useSaved();
-  const campaign = getCampaignById(id || '');
+  const example = samples.find(row=>row.id===id);
+  const campaign = example ?? getCampaignById(id || '');
   const [demoEnabled, setDemoEnabled] = useState(false);
   useEffect(() => {
     if (import.meta.env.MODE !== 'demo') return;
@@ -37,8 +39,8 @@ const CampaignDetails = () => {
     }
   }, [id]);
 
-  if (loading) return <p role="status">Loading campaign…</p>;
-  if (loadError) return <p role="alert">Campaign unavailable. Please reload.</p>;
+  if (!example && loading) return <p role="status">Loading campaign…</p>;
+  if (!example && loadError) return <p role="alert">Campaign unavailable. Please reload.</p>;
   if (!campaign) {
     return <div className="min-h-screen flex items-center justify-center">Campaign not found</div>;
   }
@@ -71,7 +73,7 @@ const CampaignDetails = () => {
           }}><Link2 size={17}/><span aria-live="polite">{share}</span></button>
         </div>
         <header className="campaign-intro">
-          <div className="eyebrow">{campaign.category}</div>
+          <div className="eyebrow">{example && 'Sample campaign · '}{campaign.category}</div>
           <h1>{campaign.title}</h1>
           <div className="organizer">
             <span>By <strong>{campaign.creatorName}</strong></span>
@@ -84,7 +86,7 @@ const CampaignDetails = () => {
             onError={e=>{if(e.currentTarget.src!==fallback)e.currentTarget.src=fallback;}}/>
           <aside className="contribute">
             <div className="funding-head">
-              <span>{demoEnabled?'Practice funds raised':'Funds raised'}</span>
+              <span>{example?'Sample funds raised':demoEnabled?'Practice funds raised':'Funds raised'}</span>
               <strong>₹{campaign.currentAmount.toLocaleString('en-IN')}</strong>
               <div><span>Goal ₹{campaign.goalAmount.toLocaleString('en-IN')}</span>
                 <b>{Math.floor(progress)}% funded</b></div>
@@ -92,9 +94,9 @@ const CampaignDetails = () => {
             </div>
             <div className="funding-stats">
               <span><HandHeart size={18}/><b>{campaign.backersCount}</b>{campaign.backersCount===1?'contribution':'contributions'}</span>
-              <span><Clock size={18}/><b>{daysLeft}</b>{daysLeft===1?'day left':'days left'}</span>
+              {example?<span><b>Demo</b>Fictional figures</span>:<span><Clock size={18}/><b>{daysLeft}</b>{daysLeft===1?'day left':'days left'}</span>}
             </div>
-            {!open ? <p className="text-center mb-4">Campaign closed</p> : !demoEnabled ? (
+            {example ? <div className="text-center"><p className="mb-4">This fictional campaign cannot receive donations.</p><Link className="btn-outline-hero" to="/product-tour">View product tour</Link></div> : !open ? <p className="text-center mb-4">Campaign closed</p> : !demoEnabled ? (
               <p className="text-center mb-4" role="status">{import.meta.env.MODE==='showcase'?'Sample campaign · Donations disabled':'Contributions are currently unavailable.'}</p>
             ) : user?.id === campaign.creatorId ? (
               <p className="text-center mb-4">You cannot contribute to your own campaign.</p>
@@ -144,7 +146,7 @@ const CampaignDetails = () => {
         )}
 
         {/* Comments Section */}
-        <div className="campaign-comments">
+        {!example && <div className="campaign-comments">
           <h2>Comments ({comments.length})</h2>
           <p>Comments stay on this device. Only people using this browser can see them.</p>
           
@@ -181,17 +183,17 @@ const CampaignDetails = () => {
               </div>
             ))}
           </div>
-        </div>
+        </div>}
       </div>
 
-      <PaymentModal
+      {!example && <PaymentModal
         isOpen={showPayment}
         onClose={() => setShowPayment(false)}
         campaignId={campaign.id}
         campaignTitle={campaign.title}
         campaignImage={campaign.images[0] || fallback}
         key={campaign.id}
-      />
+      />}
     </div>
   );
 };

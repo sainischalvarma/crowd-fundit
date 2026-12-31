@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+ <rect width="800" height="450" fill="#a3e3db"/>
+ <circle cx="516" cy="118" r="74" fill="#fff2b8"/>
+ <path fill="#5bb594" d="M0 255Q140 77 421 246T800 150v300H0z"/>
+ <path fill="#167966" d="M0 180Q240 365 522 232T800 245v205H0z"/>
+ <path fill="#cbe685" d="M0 303q249-58 482 9t318-9v147H0z"/>
+ <path fill="#ffefa9" d="M380 277Q492 312 312 377l-98 73h283q-71-60-36-94t-81-79"/>
+ <g id="tree"><ellipse cx="198" cy="345" rx="85" ry="11" fill="#89be69"/><path fill="#075a4a" d="M200 36c-52 0-114 164-88 223 23 53 167 29 173-28 7-64-32-195-85-195"/><path fill="none" stroke="#a0d68f" stroke-linecap="round" stroke-width="8" d="M198 341V115m0 126-56-49m56 13 46-59"/></g>
+ <use href="#tree" transform="translate(480 45) scale(.92)"/>
+ <use href="#tree" transform="translate(242 120) scale(.5)"/>
+ <path fill="#075a4a" d="M0 350q161 20 246 100H0zm511 100q151-99 289-81v81z"/>
+</svg>

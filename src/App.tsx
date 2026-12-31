@@ -80,7 +80,7 @@ const AppContent = () => {
         <main className="flex-1">
           <Suspense fallback={<p className="p-10 text-center" role="status">Loading account…</p>}>
           <Routes>
-            {import.meta.env.MODE==='showcase' && <Route path="/product-tour" element={<Tour/>}/>}
+            <Route path="/product-tour" element={<Tour/>}/>
             <Route path="/admin" element={import.meta.env.MODE==='showcase'?<Navigate to="/product-tour?view=admin" replace/>:<AdminLogin />} />
             <Route path="/privacy" element={<Information privacy />} />
             <Route path="/terms" element={<Information />} />

@@ -1,3 +1,4 @@
+import { samples } from '../sampleCampaigns';
 import { useSaved } from '../hooks/useSaved';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -13,7 +14,7 @@ export default function Explore() {
   const [search,setSearch]=useState('');
   const [category,setCategory]=useState('');
   const [sort,setSort]=useState('Newest');
-  const list=onlySaved?campaigns.filter(c=>saved.items.includes(c.id)):getActiveCampaigns();
+  const list=onlySaved?[...campaigns,...samples].filter(c=>saved.items.includes(c.id)):[...getActiveCampaigns(),...samples];
   const rows=list.filter(c=>(!category||category===c.category)&&
     [c.title,c.shortDescription,c.creatorName,c.category].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a,b)=>sort==='Most supported'?b.backersCount-a.backersCount:sort==='Ending soon'?Date.parse(a.endDate)-Date.parse(b.endDate):
@@ -22,10 +23,11 @@ export default function Explore() {
     <div className="section-title"><div><div className="eyebrow">Campaign directory</div><h1>{onlySaved?'Saved campaigns':'Explore campaigns'}</h1></div>
       <Link to={onlySaved?'/explore':'/explore?saved=1'}><Heart size={18}/>{onlySaved?'Explore all':'Saved ('+saved.items.length+')'}</Link>
     </div>
+    <p className="text-muted-foreground mb-5">Sample campaigns use fictional figures and cannot receive donations.</p>
     <div className="filter-row">
       <label><Search size={20}/><input type="search" aria-label="Search campaigns" placeholder="Search causes or creators" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       <label><SlidersHorizontal size={18}/><select aria-label="Category" value={category} onChange={e=>setCategory(e.target.value)}>
-        <option value="">All categories</option>{[...new Set(campaigns.map(c=>c.category))].sort().map(v=><option key={v}>{v}</option>)}
+        <option value="">All categories</option>{[...new Set(list.map(c=>c.category))].sort().map(v=><option key={v}>{v}</option>)}
       </select></label>
       <label><select aria-label="Sort campaigns" value={sort} onChange={e=>setSort(e.target.value)}>
         {['Newest','Most supported','Ending soon','Most funded'].map(v=><option key={v}>{v}</option>)}

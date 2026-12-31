@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">
+ <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#151b4a"/><stop offset="1" stop-color="#917dde"/></linearGradient>
+ <pattern id="stars" width="180" height="115" patternUnits="userSpaceOnUse"><g fill="#dce3ff"><circle cx="12" cy="25" r="2"/><circle cx="90" cy="69" r="1.5"/><path d="m145 24 2 8 8 2-8 2-2 8-2-8-8-2 8-2z"/></g></pattern></defs>
+ <rect width="800" height="450" fill="url(#sky)"/><rect width="800" height="450" fill="url(#stars)"/>
+ <circle cx="621" cy="93" r="58" fill="#ffe3a6"/><ellipse cx="621" cy="93" rx="98" ry="15" transform="rotate(-22 621 93)" fill="none" stroke="#fff5ce" stroke-width="6"/>
+ <path fill="#363570" d="M0 369 146 234l145 123 250-83 92 47 167-87v216H0z"/>
+ <path fill="#111a3b" d="M0 378q393-69 800 7v65H0z"/>
+ <path d="m305 399 82-180 86 180m-86-180v190" stroke="#a6c6eb" stroke-width="12" stroke-linecap="round" fill="none"/>
+ <g transform="rotate(-24 390 199)"><rect x="226" y="185" width="125" height="30" fill="#db8b58"/><rect x="280" y="168" width="160" height="60" rx="9" fill="#eff4ff"/><rect x="380" y="151" width="143" height="93" rx="8" fill="#f6b865"/><rect x="507" y="141" width="24" height="113" rx="8" fill="#151d42"/></g>
+ <circle cx="387" cy="227" r="22" fill="#152344" stroke="#fff" stroke-width="7"/>
+</svg>

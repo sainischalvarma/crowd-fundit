@@ -35,6 +35,7 @@ export default function Navbar() {
       <nav aria-label="Main" id="site-links" className={'site-links '+(open?'expanded':'')}>
         {user && <NavLink to={'/'+user.role+'-dashboard'}>Dashboard</NavLink>}
         <NavLink to="/explore">Explore</NavLink>
+        {!preview && !user && <Link to="/product-tour">Product tour</Link>}
         {!user && <Link to="/#how">How it works</Link>}
         {user && <NavLink to="/analytics">Analytics</NavLink>}
         {!preview && (!user || user.role==='creator') && <Link to={user?'/create-campaign':'/signup?role=creator'}>Start fundraising</Link>}

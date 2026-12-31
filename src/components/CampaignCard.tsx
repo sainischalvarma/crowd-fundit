@@ -15,11 +15,11 @@ export function CampaignCard({row,saved}:{row:Campaign;saved:ReturnType<typeof u
     e.currentTarget.style.setProperty('--tilt',((e.clientX-b.left)/b.width-.5)*4+'deg');
   }} onPointerLeave={e=>e.currentTarget.style.removeProperty('--tilt')}>
     <div className="photo"><img loading="lazy" alt="" src={row.images[0] || fallback} onError={e=>{e.currentTarget.src=fallback;}}/>
-      <span>{row.category}</span>
+      <span>{row.sample?'Sample · ':''}{row.category}</span>
       <button className="icon-btn" onClick={()=>saved.toggle(row.id)} aria-label={(liked?'Unsave ':'Save ')+row.title} aria-pressed={liked}><Heart size={18} fill={liked?'currentColor':'none'}/></button>
     </div>
     <div className="card-info">
-      <div className="byline"><span>{row.creatorName}{row.creatorVerified && <BadgeCheck size={17} className="text-primary" aria-label="Creator documents reviewed"/>}</span><span><Clock3 size={14}/> {days?days+'d left':'Ended'}</span></div>
+      <div className="byline"><span>{row.creatorName}{row.creatorVerified && <BadgeCheck size={17} className="text-primary" aria-label="Creator documents reviewed"/>}</span>{!row.sample && <span><Clock3 size={14}/> {days?days+'d left':'Ended'}</span>}</div>
       <h3><Link to={'/campaign/'+row.id}>{row.title}<ArrowUpRight size={21}/></Link></h3>
       <p>{row.shortDescription}</p>
       <progress value={percent} max="100" aria-label="Funding progress"/>

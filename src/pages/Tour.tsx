@@ -12,8 +12,8 @@ export default function Tour() {
   const [params] = useSearchParams();
   const [id,,description] = views.find(([key])=>key===params.get('view')) || views[0];
   return <section className="wrap browse">
-    <div className="section-title"><h1>Product tour</h1><Link to="/explore">Explore sample campaigns →</Link></div>
-    <p>These screenshots use fictional data. Sign-in, document uploads and payments are disabled in this preview.</p>
+    <div className="section-title"><h1>Product tour</h1><Link to="/explore">Explore campaigns →</Link></div>
+    <p>Explore the workflows without signing in. These screenshots use fictional accounts and figures. Select a screenshot to open it full size.</p>
     <nav className="flex gap-2 flex-wrap my-6" aria-label="Tour screens">
       {views.map(([key,title])=><Link key={key} aria-current={id===key?'page':undefined} className={id===key?'btn-hero compact':'btn-outline-hero'} to={'/product-tour?view='+key}>{title}</Link>)}
     </nav>

@@ -1,3 +1,4 @@
+import { samples } from '../sampleCampaigns';
 import { useSaved } from '../hooks/useSaved';
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
@@ -9,6 +10,7 @@ const Globe = lazy(()=>import('../components/Globe'));
 export default function Landing() {
   const { getActiveCampaigns, getCampaignStats, loading, loadError, refreshCampaigns }=useCampaigns();
   const active=getActiveCampaigns().slice(0,3);
+  const featured=active.length?active:samples;
   const totals=getCampaignStats();
   const saved=useSaved();
   const stats=[
@@ -36,10 +38,12 @@ export default function Landing() {
     <div className="wrap numbers">{stats.map(({name,value,Icon})=><div key={name}><span><Icon size={22}/></span>
       <div><strong>{loadError||loading?'—':value}</strong><small>{name}</small></div></div>)}</div>
     <section className="wrap featured">
-      <div className="section-title"><div><div className="eyebrow">In the spotlight</div><h2>Featured campaigns</h2></div><Link to="/explore">View all <ArrowRight size={18}/></Link></div>
+      <div className="section-title"><div><div className="eyebrow">In the spotlight</div><h2>{active.length?'Featured campaigns':'Sample campaigns'}</h2></div><Link to="/explore">View all <ArrowRight size={18}/></Link></div>
       {loading?<div className="skeleton" role="status">Loading campaigns…</div>:loadError?<button className="btn-outline-hero" onClick={refreshCampaigns}>Couldn’t load campaigns. Retry</button>:
-        active.length?<div className={'fund-grid '+(active.length===1?'solo':'')}>{active.map(row=><CampaignCard row={row} saved={saved} key={row.id}/>)}</div>:
-        <p>No campaigns are open right now. <Link className="underline" to="/signup?role=creator">Start the first one</Link></p>}
+        <>
+          {!active.length && <p className="text-muted-foreground mb-5">Explore fictional projects while the first campaigns await publication. Samples cannot receive donations.</p>}
+          <div className={'fund-grid '+(featured.length===1?'solo':'')}>{featured.map(row=><CampaignCard row={row} saved={saved} key={row.id}/>)}</div>
+        </>}
     </section>
     <section id="how" className="how"><div className="wrap"><div className="eyebrow">Getting started</div><h2>How it works</h2>
       <div className="steps">{[

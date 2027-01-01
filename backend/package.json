@@ -11,7 +11,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "demo": "node src/demo.js",
-    "test": "node --test tests/campaigns.test.js tests/persistence.test.js tests/hosted.test.js tests/security.test.js",
+    "test": "node --test tests/campaigns.test.js tests/persistence.test.js tests/hosted.test.js tests/security.test.js tests/coach.test.mjs tests/journal.test.js",
     "test-db": "node test-mongodb.js",
     "test:verification-ui": "node --test tests/verification-ui.js"
   },

@@ -34,6 +34,20 @@ Security history includes the most recent 30 events in approximately 30 days. Ch
 
 Use a creator account at /creator-dashboard. Fundraising shows incoming contributions across the signed-in creator's campaigns. My donations shows personal contributions to other creators. Demo records do not represent payments. Browser drafts store text and reward details on one device and omit photos. Use fictional documents in practice mode. Campaign publication requires manual document approval matching the campaign creator and display name. This does not establish automated identity or campaign evidence verification.
 
+### Campaign assistant and draft recovery
+
+Use the Story step of /create-campaign. The browser runs a small English Naive Bayes topic classifier and ranks sentences from the draft for a short summary. It can miss context or sensitive details. It does not validate claims or send draft text to an AI service. Suggested tags and summaries require a click. The summary can be undone. Use the section buttons to add headings and preview the result.
+
+Text drafts autosave on this device after a short pause. Load a previous draft or explicitly save over it before starting another. Photos, verification files and private evidence must be attached again. The gallery accepts eight images up to 2 MB combined. Uploaded photos are re-encoded to JPEG. Optional YouTube watch and short links open externally.
+
+### After publication
+
+From My campaigns, choose Manage updates & questions. Use a progress update for general news, a milestone for dated plans, a spending report for costs, or a beneficiary story after funding ends. An active campaign can request a replacement story or a later UTC deadline. The public version remains unchanged until approval. The creator can see private feedback, post decisions and the last ten pre-publication versions.
+
+In the owner Review queue, Campaign changes lists the oldest 25 pending items. Review public content and any private evidence before approving. Reject with a reason to return feedback. Private proof accepts JPEG, PNG or non-interactive PDF up to 1.5 MB and is encrypted until a decision removes the bytes from the active record. Never use real identification files for these tests. Spending reports require evidence and cannot exceed the remaining recorded contributions, including concurrent approvals. This is a reporting feature, not a payout or bank integration.
+
+The server marks overdue active campaigns expired on the next relevant campaign, profile or admin request. The contribution write separately checks the deadline. Expired campaigns keep their public timeline. Followers receive approved updates in their inbox, and the donor Campaign updates tab lists followed campaigns. Refresh signals reach up to 100 followers immediately, with periodic inbox refresh for larger audiences. Questions and single replies are visible to the sender and creator. QR codes are generated in the browser.
+
 ### Donor workspace
 
 At /donor-dashboard, use My donations or My impact to search and export records by UTC year and month. Notifications show thank-you notes, completed campaigns and saved campaigns ending within seven days. Saved campaigns stay in this browser. The anonymous donation default follows your account across devices and can be changed at checkout. Settings also lets a donor sign out other devices or explicitly switch to creator access, keeping the account ID and donor workspace. Practice downloads are simulated records only.

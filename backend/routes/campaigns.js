@@ -14,10 +14,62 @@ function owned(req) {
 }
 const router = express.Router();
 const {policy}=require('../src/operations');
-const published = { status: { $in: ['active', 'completed'] } };
+// Keep gallery bytes out of list and dashboard responses. Only public campaigns
+// serve anonymous requests. Unpublished media requires the owner or reviewer.
+const imageData=/^data:image\/(jpeg|png|webp);base64,([a-zA-Z0-9+/]+={0,2})$/;
+function gallery(row){
+  const record=row.toObject();
+  const link=(value,slot)=>value?.startsWith('data:image/')?
+    '/api/campaigns/'+row.id+'/photo/'+slot:value;
+  record.images=record.images?.map(link);
+  record.image=link(record.image,'cover');
+  return record;
+}
+async function normalizePhotos(images){
+  if(!Array.isArray(images)||images.length>8)throw Error('Invalid gallery');
+  const values=[];
+  let size=0;
+  for(const src of images){
+    if(typeof src!=='string')throw Error('Invalid photo');
+    if(/^https:\/\//.test(src)&&src.length<=1500){values.push(src);continue;}
+    const match=imageData.exec(src);
+    if(!match)throw Error('Invalid photo');
+    const bytes=Buffer.from(match[2],'base64');
+    size+=bytes.length;
+    if(size>2*1024*1024)throw Error('Image total too large');
+    const photo=require('sharp')(bytes,{limitInputPixels:16000000,failOn:'warning'});
+    const meta=await photo.metadata();
+    if(meta.format!==match[1]||meta.pages>1)throw Error('Invalid photo');
+    const jpeg=await photo.rotate().resize({width:1600,height:1600,fit:'inside',withoutEnlargement:true})
+      .flatten({background:'#ffffff'}).jpeg({quality:84}).toBuffer();
+    values.push('data:image/jpeg;base64,'+jpeg.toString('base64'));
+  }
+  return values;
+}
+const published = { status: { $in: ['active', 'completed','expired'] } };
 router.param('id', (req, res, next, value) => {
   if (!/^[a-f0-9]{24}$/i.test(value)) return res.sendStatus(400);
   next();
+});
+
+router.get('/:id/photo/:slot',async(req,res,next)=>{
+  try{
+    const {id,slot}=req.params;
+    if(!/^(cover|[0-7])$/.test(slot))return res.sendStatus(404);
+    const row=await Campaign.findById(id).select('status creator images image').lean();
+    if(!row)return res.sendStatus(404);
+    const send=()=>{
+      const src=slot==='cover'?row.image:row.images?.[Number(slot)];
+      const match=imageData.exec(src||'');
+      if(!match)return res.sendStatus(404);
+      res.set('Cache-Control','private, no-store').type('image/'+match[1]).send(Buffer.from(match[2],'base64'));
+    };
+    if(published.status.$in.includes(row.status))return send();
+    return authorize('admin','creator')(req,res,()=>{
+      if(req.user.role!=='admin'&&row.creator!==req.user.id)return res.sendStatus(404);
+      send();
+    });
+  }catch(error){next(error);}
 });
 
 router.get('/received', authorize('creator'), async (req, res) => {
@@ -56,11 +108,11 @@ router.post('/received/:id/thanks', authorize('creator'), async (req,res)=>{
 
 router.get('/mine', manage, async (req, res) => {
   try {
-    const rows = await Campaign.find({ creator: req.user.id }).select('+reviews').sort({ createdAt: -1 });
+    const rows = await Campaign.find({ creator: req.user.id }).select('+reviews +revisions').sort({ createdAt: -1 });
     const active = await Evidence.find({creator:req.user._id,expiresAt:{$gt:new Date()}}).select('campaign expiresAt').lean();
     const deadlines = new Map(active.map(e=>[String(e.campaign),e.expiresAt]));
     res.json(rows.map(row => {
-      const { reviews, ...campaign } = row.toObject();
+      const { reviews, ...campaign } = gallery(row);
       return { ...campaign, evidenceUntil:deadlines.get(row.id), note: reviews?.at(-1)?.note || '' };
     }));
   } catch {
@@ -125,7 +177,7 @@ async function withVerification(campaigns) {
   const names=new Map(approvals.map(row=>[String(row.creator),row.displayName]));
   const published=new Set((await require('../models/User').find({_id:{$in:ids},role:'creator',
     inactive:{$ne:true},suspended:{$ne:true},'profile.publicPage':true}).distinct('_id')).map(String));
-  return campaigns.map(row=>({...row.toObject(),creatorPublic:published.has(row.creator),creatorVerified:names.has(row.creator) && names.get(row.creator)===row.creatorName}));
+  return campaigns.map(row=>({...gallery(row),creatorPublic:published.has(row.creator),creatorVerified:names.has(row.creator) && names.get(row.creator)===row.creatorName}));
 }
 
 // Get all campaigns
@@ -157,11 +209,14 @@ router.post('/', authorize('creator'), policy, async (req, res) => {
     if (!Number.isSafeInteger(goal) || goal <= 0 || !(new Date(endDate) > new Date())) return res.sendStatus(400);
     if (![title, description, category].every(value => typeof value === 'string' && value.trim()) ||
         title.length > 160 || description.length > 20000 || category.length > 80) return res.sendStatus(400);
-    const campaign = new Campaign({ ...textKeys({title,description}), status: 'pending', title: title.trim(), description, shortDescription, goal, goalAmount: goal,
-      category, endDate, image, images, tags, rewards, creator: req.user.id, creatorName: req.user.name });
+    const video=req.body.video||'';
+    if(typeof video!=='string'||(video&&!/^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}$/.test(video)))return res.sendStatus(400);
+    const photos=await normalizePhotos(images??(image?[image]:[]));
+    const campaign = new Campaign({ video,...textKeys({title,description}), status: 'pending', title: title.trim(), description, shortDescription, goal, goalAmount: goal,
+      category, endDate, image:photos[0]?.startsWith('https:')?photos[0]:undefined, images:photos, tags, rewards, creator: req.user.id, creatorName: req.user.name });
     await campaign.save();
     await notify(req,req.user.id);
-    const result=campaign.toObject();
+    const result=gallery(campaign);
     delete result.titleKey;
     delete result.storyKey;
     res.status(201).json(result);
@@ -188,11 +243,17 @@ router.put('/:id', manage, policy, async (req, res) => {
     const filter = { ...owned(req), status:'rejected' };
     if (!data.endDate) filter.endDate = { $gt:new Date() };
     if (req.user.role === 'creator') data.creatorName = req.user.name;
-    const campaign = await Campaign.findOneAndUpdate(filter, { $set: { ...data, status: 'pending' } },
+    const prior=await Campaign.findOne(filter).select('title description endDate').lean();
+    if(!prior)return res.sendStatus(404);
+    if(data.description!==undefined&&(!data.description.trim()||data.description.length>20000))return res.sendStatus(400);
+    if(data.title!==undefined&&(!data.title.trim()||data.title.length>160))return res.sendStatus(400);
+    const campaign = await Campaign.findOneAndUpdate(filter, {
+      $push:{revisions:{$each:[{title:prior.title,description:prior.description,endDate:prior.endDate,at:new Date()}],$slice:-10}},
+      $set: { ...data, status: 'pending' } },
       { returnDocument: 'after', runValidators: true });
     if (!campaign) return res.status(404).json({ error: 'Campaign not found' });
     await notify(req,campaign.creator);
-    res.json(campaign);
+    res.json(gallery(campaign));
   } catch (error) {
     res.status(400).json({ error: 'Campaign request failed' });
   }
@@ -255,7 +316,7 @@ router.post('/:id/donate', authorize('creator','donor'), policy, async (req, res
     });
     if (!campaign) return res.status(409).json({ error: 'Campaign unavailable or closed' });
     await Promise.all([notify(req,campaign.creator,'giving'),notify(req,req.user.id,'giving')]);
-    res.json(campaign);
+    res.json(gallery(campaign));
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'Duplicate contribution' });
     res.status(500).json({ error: 'Unable to confirm contribution' });

@@ -1,3 +1,4 @@
+import {ReviewUpdates} from '../components/CampaignJournal';
 import {lazy} from 'react';
 const Support=lazy(()=>import('./Support'));
 import {Inspector,SystemPanel} from '../components/AdminOperations';
@@ -261,7 +262,7 @@ export default function AdminDashboard() {
     <div className="dash-content">
       {active==='support'||active==='reports'?<Support key={active} kind={active}/>:
         active==='health'||active==='settings'||active==='security'?<SystemPanel key={active} view={active}/>:
-        active==='notifications'?<Notifications/>:active==='verification'?<VerificationPanel admin/>:active==='review'?<SubmissionQueue admin/>:<Reports key={active} view={active} go={setActive}/>}
+        active==='notifications'?<Notifications/>:active==='verification'?<VerificationPanel admin/>:active==='review'?<><SubmissionQueue admin/><ReviewUpdates/></>:<Reports key={active} view={active} go={setActive}/>}
     </div>
   </div></div>;
 }

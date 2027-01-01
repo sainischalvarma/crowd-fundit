@@ -129,12 +129,25 @@ test('mobile creator submits, revises and receives approval', async t => {
   })).status(),200);
   await creator.goto(origin+'/create-campaign');
   await creator.getByPlaceholder(/compelling title/).fill('Community classroom');
+  await creator.getByText(/Autosaved on this device/).waitFor();
+  await creator.reload();
+  await click(creator,'Load saved draft');
+  assert.equal(await creator.getByPlaceholder(/compelling title/).inputValue(),'Community classroom');
   await creator.getByPlaceholder(/Briefly describe/).fill('A community space for learners.');
   await creator.getByLabel('Select campaign category').selectOption({index:1});
   await creator.getByPlaceholder('10000').fill('20000');
   await creator.locator('input[type=date]').fill(new Date(Date.now()+10*86400000).toISOString().slice(0,10));
   await click(creator,'Next');
   await creator.getByPlaceholder(/detailed description/).fill('Help us supply classroom desks.');
+  await click(creator,'Use as summary');
+  await visible(creator,'Undo summary');
+  if(process.env.JOURNAL_PREVIEW_DIR)await creator.locator('.coach').screenshot({
+    path:require('node:path').join(process.env.JOURNAL_PREVIEW_DIR,'assistant.png')});
+  await click(creator,'Preview story');
+  await click(creator,'Edit story');
+  await creator.getByLabel('Upload campaign images').setInputFiles(['one','two'].map(name=>({name:name+'.png',mimeType:'image/png',buffer})));
+  await creator.getByLabel('YouTube video link (optional)').fill('https://youtu.be/abcdefghijk');
+  assert.ok(await creator.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await click(creator,'Next');
   await click(creator,'Next');
   for(const [key,value] of Object.entries({city:'Pune',region:'Maharashtra',country:'India',address:'Fictional Street',
@@ -325,6 +338,42 @@ test('mobile creator submits, revises and receives approval', async t => {
   await donor.locator('.ops summary').first().click();
   await visible(donor,'We are investigating this report.');
   for(const page of [donor,admin]) assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const detail=origin+'/campaign/'+published.id;
+  await donor.goto(detail);
+  await click(donor,'Follow campaign');
+  await visible(donor,'Unfollow campaign');
+  await donor.getByLabel('Ask the creator').fill('Will the library be accessible?');
+  await click(donor,'Send question');
+  await visible(donor,'Question sent privately.');
+  await click(donor,'Share campaign & QR code');
+  const qr=donor.waitForEvent('download');
+  await click(donor,'Download QR');
+  assert.equal((await qr).suggestedFilename(),'campaign-qr.svg');
+  await creator.goto(detail+'#journal');
+  await creator.getByRole('button',{name:'View photo 2'}).click();
+  await creator.getByRole('link',{name:/Watch on YouTube/}).waitFor();
+  await creator.getByLabel('Private reply').fill('Yes, the room has step-free access.');
+  await click(creator,'Reply privately');
+  await visible(creator,'Reply sent.');
+  await creator.getByLabel('Public update').fill('Our fictional classroom now has desks.');
+  await creator.getByLabel(/Public photo/).setInputFiles({name:'update.png',mimeType:'image/png',buffer});
+  await click(creator,'Send for review');
+  await creator.getByText(/Submitted for owner review/).waitFor();
+  await admin.goto(origin+'/admin-dashboard?tab=review');
+  await click(admin,'Community classroom · Progress update');
+  await click(admin,'Approve change');
+  await visible(admin,'Change published.');
+  await donor.reload();
+  await visible(donor,'Our fictional classroom now has desks.');
+  await donor.getByText(/step-free access/).waitFor();
+  if(process.env.JOURNAL_PREVIEW_DIR){
+    await donor.setViewportSize({width:1366,height:900});
+    await donor.locator('#journal').screenshot({path:require('node:path').join(process.env.JOURNAL_PREVIEW_DIR,'campaign.png')});
+    await donor.setViewportSize({width:390,height:844});
+  }
+  await donor.goto(origin+'/donor-dashboard?tab=updates');
+  await donor.getByRole('link',{name:/Community classroom · View timeline/}).waitFor();
+  for(const page of [donor,creator,admin])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await creator.goto(origin+'/profile');
   await creator.getByLabel('Your story').waitFor();
   assert.ok(await creator.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

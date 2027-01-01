@@ -2,6 +2,8 @@ import { usePlatform } from '../services/operations';
 import { EvidenceFields } from '../components/CampaignEvidence';
 import { uploadEvidence, validateEvidence } from '../services/evidence';
 import './creation.css';
+import {Story} from '../components/Story';
+import StoryCoach from '../components/StoryCoach';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, ArrowRight, Upload, X, Plus, Eye, Save } from 'lucide-react';
@@ -26,6 +28,7 @@ interface FormData {
   category: string;
   goalAmount: string;
   endDate: string;
+  video?:string;
   images: File[];
   tags: string[];
   rewards: Reward[];
@@ -57,7 +60,32 @@ const CreateCampaign: React.FC = () => {
   const [hasDraft, setHasDraft] = useState(() => {
     try { return !!localStorage.getItem(draftKey); } catch { return false; }
   });
+  const [protectedDraft,setProtectedDraft]=useState(hasDraft);
+  const finished=React.useRef(false);
+  const [previewStory,setPreviewStory]=useState(false);
+  const [previews,setPreviews]=useState<string[]>([]);
+  React.useEffect(()=>{
+    const urls=formData.images.map(file=>URL.createObjectURL(file));
+    setPreviews(urls);
+    return ()=>urls.forEach(url=>URL.revokeObjectURL(url));
+  },[formData.images]);
+  React.useEffect(()=>{
+    if(!user||protectedDraft||finished.current||isSubmitting||!(formData.title||formData.shortDescription||formData.fullDescription||formData.rewards.length))return;
+    const persist=()=>{
+      if(finished.current)return;
+      try{
+        localStorage.setItem(draftKey,JSON.stringify({...formData,images:[]}));
+        setHasDraft(true);
+        setDraftNotice('Autosaved on this device · Photos and private files excluded');
+      }catch{setDraftNotice('Browser storage unavailable. Your draft was not saved.');}
+    };
+    const timer=window.setTimeout(persist,650);
+    window.addEventListener('pagehide',persist);
+    return ()=>{clearTimeout(timer);window.removeEventListener('pagehide',persist);};
+  },[formData,protectedDraft,draftKey,user,isSubmitting]);
   function saveDraft() {
+    if(protectedDraft&&!window.confirm('Replace the previous draft on this device?'))return;
+    setProtectedDraft(false);
     try {
       localStorage.setItem(draftKey, JSON.stringify({...formData, images:[]}));
       setHasDraft(true);
@@ -68,6 +96,7 @@ const CreateCampaign: React.FC = () => {
     try {
       const draft = JSON.parse(localStorage.getItem(draftKey) || 'null');
       if (!draft || !Array.isArray(draft.rewards) || !Array.isArray(draft.tags)) throw new Error();
+      setProtectedDraft(false);
       setFormData({...draft, images:[]});
       changeStep(1);
       setDraftNotice('Draft loaded. Reattach your photos before submitting.');
@@ -112,6 +141,7 @@ const CreateCampaign: React.FC = () => {
       if (!(new Date(endDate)>new Date())) return report('Choose a future date for the campaign deadline.');
     }
     if (currentStep===2) {
+      if(formData.video&&!/^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}$/.test(formData.video))return report('Use a YouTube watch or youtu.be link without extra parameters.');
       if (!fullDescription.trim() || fullDescription.length>20000) return report('Describe your campaign in up to 20,000 characters.');
       if (images.reduce((sum,file)=>sum+file.size,0)>2*1024*1024 ||
           images.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type))) {
@@ -132,6 +162,8 @@ const CreateCampaign: React.FC = () => {
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
+    e.target.value='';
+    if(formData.images.length+files.length>8)return report('Choose up to eight images.');
     updateFormData('images', [...formData.images, ...files]);
   };
 
@@ -185,6 +217,7 @@ const CreateCampaign: React.FC = () => {
 
   const handleSubmit = async () => {
     if(isSubmitting || !evidence.current?.reportValidity()) return;
+    if(protectedDraft)return report('Load the previous draft or save this one before submitting.');
     const files = new FormData(evidence.current);
     const invalid = validateEvidence(files);
     if(invalid) return report(invalid);
@@ -202,6 +235,7 @@ const CreateCampaign: React.FC = () => {
     try {
       // Convert form data to proper types for campaign creation
       const campaignData = {
+        video:formData.video,
         title: formData.title,
         shortDescription: formData.shortDescription,
         fullDescription: formData.fullDescription,
@@ -229,6 +263,7 @@ const CreateCampaign: React.FC = () => {
         return;
       }
       
+      finished.current=true;
       try { localStorage.removeItem(draftKey); } catch { /* Submission already succeeded. */ }
       navigate('/creator-dashboard?tab=campaigns', { state: { submitted: true } });
     } catch (error) {
@@ -333,7 +368,7 @@ const CreateCampaign: React.FC = () => {
               </label>
               <div className="border-2 border-dashed border-input rounded-lg p-6 text-center">
                 <Upload className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-muted-foreground mb-2">Upload JPEG, PNG or WebP images (2 MB total)</p>
+                <p className="text-muted-foreground mb-2">Upload up to 8 JPEG, PNG or WebP images (2 MB total)</p>
                 <input
                   type="file"
                   multiple
@@ -356,7 +391,7 @@ const CreateCampaign: React.FC = () => {
                   {formData.images.map((image, index) => (
                     <div key={index} className="relative">
                       <img
-                        src={URL.createObjectURL(image)}
+                        src={previews[index]}
                         alt={`Upload ${index + 1}`}
                         className="w-full h-32 object-cover rounded-lg"
                       />
@@ -378,13 +413,24 @@ const CreateCampaign: React.FC = () => {
               <label className="block text-sm font-medium text-foreground mb-2">
                 Full Description *
               </label>
-              <textarea
-                aria-label="Campaign story" value={formData.fullDescription}
+              <div className="flex flex-wrap gap-3 text-primary mb-2">
+                {['## Our goal','## How we will use the funds','## Timeline','## Measuring impact'].map(title=>
+                  <button key={title} type="button" onClick={()=>{setPreviewStory(false);updateFormData('fullDescription',formData.fullDescription.trimEnd()+'\n\n'+title+'\n');}}>+ {title.slice(3)}</button>)}
+                <button type="button" onClick={()=>setPreviewStory(!previewStory)}>{previewStory?'Edit story':'Preview story'}</button>
+              </div>
+              {previewStory?<Story text={formData.fullDescription}/>:<textarea
+                aria-label="Campaign story" maxLength={20000} value={formData.fullDescription}
                 onChange={(e) => updateFormData('fullDescription', e.target.value)}
                 className="w-full px-4 py-3 border rounded-lg bg-background text-foreground border-input focus:border-primary focus:ring-2 focus:ring-primary/20"
                 rows={8}
                 placeholder="Provide a detailed description of your campaign, including goals, timeline, and how funds will be used..."
-              />
+              />}
+              <p className="text-sm text-muted-foreground">{formData.fullDescription.length.toLocaleString()} / 20,000 characters</p>
+              <label className="block mt-4">YouTube video link (optional)
+                <input className="block w-full p-3 rounded-lg border bg-background" type="url" placeholder="https://youtu.be/…" maxLength={160}
+                  value={formData.video||''} onChange={e=>updateFormData('video',e.target.value.trim())}/>
+              </label>
+              <StoryCoach data={formData} apply={patch=>setFormData(prev=>({...prev,...patch}))}/>
             </div>
 
             <div>
@@ -591,6 +637,8 @@ const CreateCampaign: React.FC = () => {
               <div className="mt-4">
                 <h4 className="font-medium text-foreground mb-2">Short Description</h4>
                 <p className="text-sm text-muted-foreground">{formData.shortDescription}</p>
+                <Story text={formData.fullDescription}/>
+                {formData.video&&<p className="break-all">{formData.video}</p>}
               </div>
             </div>
             
@@ -620,6 +668,7 @@ const CreateCampaign: React.FC = () => {
           <button type="button" disabled={isSubmitting} onClick={saveDraft}><Save size={16}/>Save draft on this device</button>
           {hasDraft && <button type="button" disabled={isSubmitting} onClick={resumeDraft}>Load saved draft</button>}
         </header>
+        {protectedDraft&&<p className="draft-status">A saved draft is available. Load it or save a new draft to resume autosaving.</p>}
         {draftNotice && <p role="status" className="draft-status">{draftNotice}</p>}
         <div className="creation-layout">
           <aside>

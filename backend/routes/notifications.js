@@ -22,6 +22,30 @@ async function events(req) {
     if(at) result.set(key,{id:key,at,category,title,body,to});
   }
   const owner=role==='admin';
+  const {Post,Question,Follow}=require('./journal');
+  if(owner){
+    const queue=await latest(Post.find({status:'pending'}).select('kind createdAt'));
+    for(const p of queue)add('pending-post-'+p._id,p.createdAt,'Reviews','Campaign update awaiting review',p.kind,workspace('admin','review'));
+  }else{
+    const [followed,decisions,questions]=await Promise.all([
+      Follow.find({user:id}).lean(),
+      Post.find({creator:id,status:{$ne:'pending'}}).select('kind status reviewedAt campaign').sort({reviewedAt:-1}).limit(30).lean(),
+      Question.find({$or:[{creator:id,answer:{$exists:false}},{user:id,answer:{$exists:true}}]}).select('campaign updatedAt answer').sort({updatedAt:-1}).limit(30).lean()
+    ]);
+    const since=new Map(followed.map(f=>[String(f.campaign),f.since]));
+    const updates=followed.length?await Post.find({status:'approved',campaign:{$in:followed.map(f=>f.campaign)}})
+      .select('kind reviewedAt campaign').sort({reviewedAt:-1}).limit(50).lean():[];
+    const ids=[...updates,...decisions,...questions].map(p=>p.campaign);
+    const names=new Map((ids.length?await Campaign.find({_id:{$in:ids},status:{$in:['active','completed','expired']}}).select('title').lean():[])
+      .map(c=>[String(c._id),c.title]));
+    for(const p of [...updates,...decisions,...questions]){
+      const name=names.get(String(p.campaign));
+      if(!name)continue;
+      if(p.kind&&!p.status&&p.reviewedAt<since.get(String(p.campaign)))continue;
+      const title=p.status?'Campaign '+p.kind+' '+p.status:p.kind?'New '+p.kind+' on a followed campaign':p.answer?'Creator replied':'New supporter question';
+      add('post-'+p._id,p.reviewedAt||p.updatedAt,p.status?'Reviews':'Fundraising',title,name,'/campaign/'+p.campaign+'#journal');
+    }
+  }
   const cases=await require('../src/operations').Ticket.find(owner?{}:{requester:id})
     .sort({updatedAt:-1}).limit(20).slice('messages',-1).lean();
   for(const ticket of cases){

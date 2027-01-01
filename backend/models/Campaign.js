@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const campaignSchema = new mongoose.Schema({
+  video:String,reportedSpend:{type:Number,default:0},lastPostAt:Date,
   featured:{type:Boolean,default:false},
   titleKey: {type:String,select:false,index:true},
   storyKey: {type:String,select:false,index:true},
@@ -21,7 +22,8 @@ const campaignSchema = new mongoose.Schema({
   category: { type: String, required: true },
   image: { type: String },
   endDate: { type: Date, required: true },
-  status: { type: String, enum: ['pending', 'rejected', 'active', 'paused', 'completed', 'cancelled'], default: 'pending' },
+  status: { type: String, enum: ['pending', 'rejected', 'active', 'paused', 'completed', 'expired', 'cancelled'], default: 'pending' },
+  revisions:{select:false,type:[{title:String,description:String,endDate:Date,at:Date}],default:[]},
   reviews: {
     type: [{ reviewer: mongoose.Schema.Types.ObjectId, decision: String, flagged: Boolean, note: String, at: Date }],
     select: false, default: []
@@ -29,4 +31,5 @@ const campaignSchema = new mongoose.Schema({
   backersCount: { type: Number, default: 0 }
 }, { timestamps: true });
 
+campaignSchema.index({status:1,endDate:1});
 module.exports = mongoose.model('Campaign', campaignSchema);

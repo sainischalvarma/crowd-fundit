@@ -10,6 +10,8 @@ import { getCampaignComments, addComment } from '../services/commentsService';
 import { useSaved } from '../hooks/useSaved';
 import fallback from '../assets/hero-crowdfunding.jpg';
 import './campaign.css';
+import CampaignJournal,{Media} from '../components/CampaignJournal';
+import {Story} from '../components/Story';
 
 const CampaignDetails = () => {
   const { id } = useParams<{ id: string }>();
@@ -31,7 +33,7 @@ const CampaignDetails = () => {
 
   useEffect(() => {
     if (id) {
-      window.scrollTo({top:0,behavior:'instant'});
+      if(location.hash!=='#journal')window.scrollTo({top:0,behavior:'instant'});
       setComments(getCampaignComments(id));
       setShare('Copy link');
       setNewComment('');
@@ -82,8 +84,7 @@ const CampaignDetails = () => {
           </div>
         </header>
         <div className="campaign-layout">
-          <img className="campaign-cover" src={campaign.images[0] || fallback} alt={campaign.title}
-            onError={e=>{if(e.currentTarget.src!==fallback)e.currentTarget.src=fallback;}}/>
+          <Media key={campaign.id} campaign={campaign} fallback={fallback}/>
           <aside className="contribute">
             <div className="funding-head">
               <span>{example?'Sample funds raised':demoEnabled?'Practice funds raised':'Funds raised'}</span>
@@ -118,10 +119,11 @@ const CampaignDetails = () => {
           <article className="campaign-story">
             <h2>About this campaign</h2>
             <p>{campaign.shortDescription}</p>
-            {campaign.fullDescription !== campaign.shortDescription && <p>{campaign.fullDescription}</p>}
+            {campaign.fullDescription !== campaign.shortDescription && <Story text={campaign.fullDescription}/>}
           </article>
         </div>
 
+        {!example&&<CampaignJournal key={campaign.id} campaign={campaign}/>}
         {/* Rewards Section */}
         {campaign.rewards && campaign.rewards.length > 0 && (
           <div className="mb-8">
@@ -148,7 +150,7 @@ const CampaignDetails = () => {
 
         {/* Comments Section */}
         {!example && <div className="campaign-comments">
-          <h2>Comments ({comments.length})</h2>
+          <h2>Device notes ({comments.length})</h2>
           <p>Comments stay on this device. Only people using this browser can see them.</p>
           
           {user && (

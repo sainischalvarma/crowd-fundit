@@ -71,7 +71,7 @@ router.get('/:view', safe(async (req, res) => {
         Ticket.countDocuments({status:{$ne:'Resolved'},campaign:{$exists:false}}),
         Ticket.countDocuments({status:{$ne:'Resolved'},campaign:{$exists:true}}),
         User.countDocuments(period),User.countDocuments({createdAt:{$gte:new Date(+since-days*day),$lt:since}}),
-        Campaign.aggregate([{$match:{status:{$in:['active','completed']},location:{$type:'string'}}},
+        Campaign.aggregate([{$match:{status:{$in:['active','completed','expired']},location:{$type:'string'}}},
           {$group:{_id:'$location',count:{$sum:1}}},{$sort:{count:-1}},{$limit:6}]),
         Campaign.aggregate([{$match:period},{$group:{_id:'$category',count:{$sum:1}}},{$sort:{count:-1}},{$limit:6}]),
         User.aggregate([{$match:period},{$group:{_id:{$dateToString:{format:'%Y-%m-%d',date:'$createdAt'}},count:{$sum:1}}}]),

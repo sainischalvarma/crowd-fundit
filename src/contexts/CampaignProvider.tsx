@@ -36,7 +36,7 @@ export const CampaignProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       title: data.title, description: data.fullDescription, shortDescription: data.shortDescription,
       goal: data.goalAmount, goalAmount: data.goalAmount, category: data.category,
       creator: data.creatorId, creatorName: data.creatorName, endDate: data.endDate,
-      image: data.images[0], images: data.images, tags: data.tags, rewards: data.rewards,
+      video:data.video, images: data.images, tags: data.tags, rewards: data.rewards,
       status: 'pending'
     });
     const id = saved._id;
@@ -90,7 +90,7 @@ export const CampaignProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         prev.map(campaign => {
           const endDate = new Date(campaign.endDate);
           if (endDate <= now && campaign.status === 'active') {
-            const newStatus = campaign.currentAmount >= campaign.goalAmount ? 'completed' : 'cancelled';
+            const newStatus = campaign.currentAmount >= campaign.goalAmount ? 'completed' : 'expired';
             console.log(`Campaign "${campaign.title}" has ended. Status: ${newStatus}`);
             return { ...campaign, status: newStatus };
           }

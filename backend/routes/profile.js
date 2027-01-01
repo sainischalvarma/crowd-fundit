@@ -26,7 +26,7 @@ router.get('/creator/:id',safe(async(req,res)=>{
   if(!row)return res.sendStatus(404);
   const {city,region,country,showLocation,website,instagram,linkedin}=row.profile;
   const [campaigns,verified]=await Promise.all([
-    Campaign.find({creator:req.params.id,status:{$in:['active','completed']}})
+    Campaign.find({creator:req.params.id,status:{$in:['active','completed','expired']}})
       .select('title currentAmount goal status endDate category').sort({createdAt:-1}).lean(),
     Verification.exists({creator:row._id,status:'approved',displayName:row.name})
   ]);
@@ -96,14 +96,18 @@ router.post('/',safe(async(req,res)=>{
 }));
 router.get('/export',limit('export',30,5),safe(async(req,res)=>{
   const id=req.user.id;
-  const [account,campaigns,donations,verification,tickets,activity]=await Promise.all([
+  const {Post,Question,Follow}=require('./journal');
+  const [account,campaigns,donations,verification,tickets,activity,following,questions,updates]=await Promise.all([
     User.findById(id).select(fields).lean(),Campaign.find({creator:id}).select('-images -image').lean(),
     Donation.find({donor:id}).select('campaign amount anonymous createdAt message thanks transactionId').lean(),
     Verification.findOne({creator:id}).select('status kind submittedAt decisions.status decisions.note decisions.at').lean(),
     Ticket.find({requester:id}).select('subject campaign status messages createdAt').lean(),
-    Activity.find({user:id}).select('at device action').lean()
+    Activity.find({user:id}).select('at device action').lean(),
+    Follow.find({user:id}).select('campaign since').lean(),
+    Question.find({$or:[{user:id},{creator:id}]}).select('campaign body answer createdAt updatedAt').lean(),
+    Post.find({creator:id}).select('campaign kind status body previous amount date note createdAt reviewedAt').lean()
   ]);
-  res.attachment('crowdfundit-account.json').json({account:own(account),campaigns,donations,verification,tickets,activity});
+  res.attachment('crowdfundit-account.json').json({account:own(account),campaigns,donations,verification,tickets,activity,following,questions,updates});
 }));
 router.post('/close',limit('close',12,5),safe(async(req,res)=>{
   const action=req.body?.action;
@@ -123,6 +127,10 @@ router.post('/close',limit('close',12,5),safe(async(req,res)=>{
       await Verification.deleteOne({creator:id},{session});
       await Evidence.deleteMany({creator:id},{session});
       await Ticket.deleteMany({requester:id},{session});
+      const {Post,Question,Follow}=require('./journal');
+      await Follow.deleteMany({user:id},{session});
+      await Question.deleteMany({$or:[{user:id},{creator:id}]},{session});
+      await Post.deleteMany({creator:id,status:{$ne:'approved'}},{session});
       await Activity.deleteMany({user:id},{session});
       await Campaign.deleteMany({creator:req.user.id,status:{$in:['cancelled','rejected']}},{session});
       await Campaign.updateMany({creator:req.user.id},{$set:{creatorName:'Former creator'}},{session});

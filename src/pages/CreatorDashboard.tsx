@@ -69,6 +69,7 @@ function Progress({row}:{row:Campaign}) {
     <progress max={100} value={Math.min(percent,100)} aria-label={row.title}/>
     <div className="creator-line"><span>{money(raised)} of {money(goal)} · {percent}%</span><span>{row.backersCount || 0} contributions</span></div>
     <div className="creator-line mt-3">
+      <Link to={url+'#journal'}>Manage updates & questions →</Link>
       <span>{date(row.endDate)}</span>
       <button onClick={async()=>{
         try {await navigator.clipboard.writeText(share);setNotice('Link copied');}
@@ -180,7 +181,7 @@ function Fundraising({tab,id}:{tab:Tab;id:string}) {
   if (error) return <p role="alert">Unable to refresh your workspace. <button onClick={()=>void refetch()}>Try again</button></p>;
   if (!data) return <p role="status">Loading your workspace…</p>;
   const {campaigns,inbox,verification} = data;
-  const published = campaigns.filter(c=>['active','completed'].includes(c.status));
+  const published = campaigns.filter(c=>['active','completed','expired'].includes(c.status));
   const active = published.filter(c=>c.status==='active' && Date.parse(c.endDate)>Date.now());
   const pending = campaigns.filter(c=>c.status==='pending' && c.evidenceUntil);
   const missing = campaigns.filter(c=>c.status==='pending' && !c.evidenceUntil);

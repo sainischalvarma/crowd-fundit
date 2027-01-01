@@ -53,6 +53,15 @@ function createApp({ demo = false, practiceKeys, readiness = checkDatabase, prov
     windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: true,
     legacyHeaders: false, skipSuccessfulRequests: true
   }));
+  // Lazy expiration works on serverless hosts even when no worker is running.
+  app.use(['/api/campaigns','/api/journal','/api/admin','/api/profile/close','/api/profile/creator'],async(req,res,next)=>{
+    try{
+      await require('../models/Campaign').updateMany({status:'active',endDate:{$lte:new Date()}},
+        {$set:{status:'expired',featured:false}});
+      next();
+    }catch(error){next(error);}
+  });
+  app.use('/api/journal',require('../routes/journal').journal(demo,practiceKeys?.evidence));
   app.use('/api/profile',require('../routes/profile'));
   app.use('/api/notifications',express.json({limit:'8kb'}),require('../routes/notifications'));
   app.use('/api/support',express.json({limit:'8kb'}),require('../routes/support'));

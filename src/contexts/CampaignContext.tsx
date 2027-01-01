@@ -10,6 +10,7 @@ export interface Campaign {
   currentAmount: number;
   category: string;
   endDate: string;
+  video?:string;
   images: string[];
   rewards: Reward[];
   tags: string[];
@@ -20,7 +21,7 @@ export interface Campaign {
   location?: string;
   evidenceReviewed?: boolean;
   createdAt: string;
-  status: 'active' | 'completed' | 'cancelled' | 'draft';
+  status: 'active' | 'completed' | 'cancelled' | 'expired' | 'draft';
   backersCount: number;
   updatesCount?: number;
 }

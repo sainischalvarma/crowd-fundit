@@ -1,7 +1,7 @@
 import { EvidenceReview, EvidenceRetry, type ReviewConfirmation } from './CampaignEvidence';
 import { useLocation } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
-import { apiService, type Campaign } from '../services/api';
+import { API_BASE_URL, apiService, type Campaign } from '../services/api';
 import { useCampaigns } from '../contexts/CampaignContext';
 
 export default function SubmissionQueue({ admin = false, onRevised }: { admin?: boolean; onRevised?:()=>void }) {
@@ -73,6 +73,7 @@ export default function SubmissionQueue({ admin = false, onRevised }: { admin?: 
           <p className="text-sm font-medium text-primary">{row.status === 'pending' ? (admin || row.evidenceUntil?'In review':'Evidence required') : 'Changes requested'} · {row.category}</p>
           <h3 className="text-xl font-semibold">{row.title}</h3>
           <p>{row.creatorName} · ₹{row.goal?.toLocaleString('en-IN')} · Ends {new Date(row.endDate).toLocaleDateString('en-IN')}</p>
+          {row.video&&<a href={row.video} target="_blank" rel="noreferrer" className="underline">Watch campaign video ↗</a>}
           {row.shortDescription && <p>{row.shortDescription}</p>}
           <p className="whitespace-pre-wrap">{row.description}</p>
           {admin && row._id && <EvidenceReview id={row._id} confirm={review=>setConfirmed(prev=>({...prev,[row._id!]:review}))}/>}
@@ -81,10 +82,13 @@ export default function SubmissionQueue({ admin = false, onRevised }: { admin?: 
             <EvidenceRetry id={row._id} done={()=>{setMessage('Evidence submitted.');void load();onRevised?.();}}/>)}
           {admin && !row.creatorVerified && <p>Waiting for creator verification under this campaign name.</p>}
           {admin && row.images?.map((src, i) => (
-            <img src={src} alt={'Submission image ' + (i+1)} key={i} referrerPolicy="no-referrer" className="max-h-48 rounded-lg" />
+            <img src={src.startsWith('/api/campaigns/')?API_BASE_URL+src.slice(4):src} alt={'Submission image ' + (i+1)} key={i} referrerPolicy="no-referrer" className="max-h-48 rounded-lg" />
           ))}
           {admin && !!row.rewards?.length && <details><summary>Proposed rewards</summary>
             <pre className="whitespace-pre-wrap">{JSON.stringify(row.rewards, null, 2)}</pre></details>}
+          {!admin&&!!row.revisions?.length&&<details><summary>Earlier submission versions</summary>
+            {row.revisions.map(r=><div key={r.at}><strong>{r.title} · {new Date(r.at).toLocaleDateString()}</strong><p>{r.description}</p></div>)}
+          </details>}
           {row.note && <p className="rounded-lg bg-muted p-3">Reviewer feedback · {row.note}</p>}
           {(admin || row.status === 'rejected') && (
             <form className="space-y-3" onSubmit={event => {

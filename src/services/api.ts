@@ -3,6 +3,9 @@ const configuredApi = import.meta.env.VITE_API_URL || 'http://localhost:5000/api
 export const API_BASE_URL = import.meta.env.MODE === "hosted" || import.meta.env.MODE === "demo" || import.meta.env.DEV && /^http:\/\/(localhost|127\.0\.0\.1):5000\/api\/?$/.test(configuredApi)
   ? '/api' : configuredApi;
 
+function mediaUrl(src:string){
+  return src.startsWith('/api/campaigns/')?API_BASE_URL+src.slice(4):src;
+}
 function request(url: string, init?: RequestInit) {
   return fetch(url, { ...init, credentials: 'include' });
 }
@@ -18,6 +21,7 @@ export interface Campaign {
   creatorPublic?: boolean;
   creatorVerified?: boolean;
   shortDescription?: string;
+  video?:string;
   images?: string[];
   rewards?: unknown[];
   raised?: number;
@@ -27,8 +31,9 @@ export interface Campaign {
   image?: string;
   imageUrl?: string;
   endDate: string;
+  revisions?:{title:string;description:string;at:string}[];
   note?: string;
-  status: 'pending' | 'rejected' | 'paused' | 'active' | 'completed' | 'cancelled';
+  status: 'pending' | 'rejected' | 'paused' | 'active' | 'completed' | 'expired' | 'cancelled';
   createdAt?: string;
   dateCreated?: string;
   updatedAt?: string;
@@ -158,6 +163,7 @@ class ApiService {
       // Transform MongoDB data to match frontend expectations
       const transformedCampaigns = campaigns.map((campaign: any) => ({
         id: campaign._id,
+        video:campaign.video,
         title: campaign.title,
         shortDescription: campaign.shortDescription || campaign.description,
         fullDescription: campaign.description,
@@ -165,7 +171,7 @@ class ApiService {
         currentAmount: Math.max(campaign.currentAmount || 0, campaign.raised || 0),
         category: campaign.category,
         endDate: campaign.endDate,
-        images: campaign.images?.length ? campaign.images : [campaign.image || campaign.imageUrl || defaultImage],
+        images: campaign.images?.length ? campaign.images.map(mediaUrl) : [campaign.image || campaign.imageUrl || defaultImage],
         location: campaign.location, evidenceReviewed: campaign.evidenceReviewed,
         creatorPublic: campaign.creatorPublic === true,
         creatorVerified: campaign.creatorVerified === true,

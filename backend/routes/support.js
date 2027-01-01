@@ -29,7 +29,7 @@ router.post('/',limit('tickets',40,8),safe(async(req,res)=>{
   if(owner(req)) return res.sendStatus(403);
   if(!text(subject,100)||!text(message,1200)) return res.sendStatus(400);
   if(campaign!==undefined){
-    if(!valid(campaign)||!await Campaign.exists({_id:campaign,status:{$in:['active','completed']}}))
+    if(!valid(campaign)||!await Campaign.exists({_id:campaign,status:{$in:['active','completed','expired']}}))
       return res.sendStatus(404);
     if(await Ticket.exists({requester:req.user._id,campaign,status:{$ne:'Resolved'}})) return res.sendStatus(409);
   }

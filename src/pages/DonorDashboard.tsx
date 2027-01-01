@@ -1,3 +1,4 @@
+import {useRecords} from '../services/operations';
 import WorkspaceNav from '../components/WorkspaceNav';
 import Notifications from '../components/Notifications';
 import { useState } from 'react';
@@ -62,9 +63,16 @@ function Preferences({creator}:{creator:boolean}) {
 }
 
 function Activity({rows,backed}:{rows:Contribution[];backed:Campaign[]}){
+  const followed=useRecords<{_id:string;title:string;lastPostAt?:string}[]>('/journal/following');
   const thanks=rows.filter(r=>r.thanks);
   return <section className="creator-panel">
-    <h2>Campaigns you supported</h2>
+    <h2>Following</h2>
+    {followed.isError?<button onClick={()=>void followed.refetch()}>Reload followed campaigns</button>:
+      followed.isLoading?<p>Loading…</p>:followed.data?.length?followed.data.map(c=>
+        <div key={c._id} className="creator-row"><Link to={'/campaign/'+c._id+'#journal'}>{c.title} · View timeline →</Link>
+        <p>{c.lastPostAt?'Last update · '+new Date(c.lastPostAt).toLocaleDateString('en-IN'):'Waiting for the first update'}</p></div>):
+        <p>Follow a campaign to see its updates across devices.</p>}
+    <h2 className="mt-6">Campaigns you supported</h2>
     {backed.map(c=><div key={c.id} className="creator-row">
       <div className="creator-line"><Link to={'/campaign/'+c.id}>{c.title} ↗</Link>
         <strong>{c.status==='completed'?'Goal reached':open(c)?days(c)+' days left':'Closed'}</strong></div>

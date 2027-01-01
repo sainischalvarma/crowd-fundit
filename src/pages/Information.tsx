@@ -18,9 +18,11 @@ export default function Information({privacy=false}:{privacy?:boolean}) {
       <p>A creator can publish a profile with a photo, story, social links and campaign totals. Location has a separate privacy switch. Unpublishing hides the page. Public campaigns remain visible.</p>
       <h2>Your choices</h2>
       <p>Use <Link to="/profile">Profile</Link> to choose donation visibility and optional email updates, download a copy of your data or close your account. Your email provider receives your verified address and the message when an update is sent. Inbox refresh signals expire after about a day.</p>
-      <p>Signing in restores a deactivated account. Deletion removes your profile, uploaded verification files and support tickets. Completed campaigns, anonymized contributions, audit records and existing backup copies may remain.</p>
+      <p>Signing in restores a deactivated account. Deletion removes your profile, uploaded verification files and support tickets. Published campaign records and updates, anonymized contributions, audit records and existing backup copies may remain.</p>
+      <h2>Campaign updates</h2>
+      <p>Following a campaign saves it to your account. Questions and replies are private between you and the creator. Approved updates, photos and spending totals are public. Evidence for an update is available to the owner for review and removed from the active record after a decision.</p>
       <h2>On this device</h2>
-      <p>Saved campaign IDs, comments and appearance preferences are stored in this browser. These may remain after signing out. Practice accounts, campaigns and simulated contributions remain on this computer after the server stops. Use fictional information only.</p>
+      <p>Campaign text drafts, saved campaign IDs, private device notes and appearance preferences are stored in this browser. These may remain after signing out. Practice accounts, campaigns and simulated contributions remain on this computer after the server stops. Use fictional information only.</p>
     </>:<>
       <h2>Accounts and contributions</h2>
       <p>This version does not accept real payments or issue payouts. Use your own contact information for sign-in. Keep verification codes private.</p>

@@ -184,6 +184,9 @@ test('pending campaigns are private and moderation decisions cannot be overwritt
   const published = await (await fetch(url + path)).json();
   assert.equal(published.reviews, undefined);
   assert.equal(published.description, 'For 100 new books');
+  assert.equal(published.revisions,undefined);
+  const ownerHistory=await (await fetch(url+'/mine',{headers:{cookie:creator}})).json();
+  assert.equal(ownerHistory.find(r=>r._id===published._id).revisions[0].description,'Library');
   assert.equal((await Campaign.findById(path.slice(1)).select('+reviews')).reviews.length, 2);
 });
 

@@ -30,3 +30,38 @@ export function historyList(key:string,item?:string){
     return next;
   }catch{return [];}
 }
+
+// TF-IDF cosine similarity against a local interest profile. Exclude self-matches.
+export function recommendationScores(list:Campaign[],interests:Campaign[]){
+  const scores=new Map<string,number>();
+  if(!interests.length)return scores;
+  const frequency=new Map<string,number>();
+  const vectors=list.map(c=>{
+    const text=norm([c.title,c.shortDescription,c.category,c.location,...(c.tags||[])].join(' '));
+    const v=new Map<string,number>();
+    for(const word of text.match(/[\p{L}\p{M}]{3,}/gu)||[])v.set(word,(v.get(word)||0)+1);
+    for(const w of v.keys())frequency.set(w,(frequency.get(w)||0)+1);
+    return v;
+  });
+  const profile=new Map<string,number>();
+  const seen=new Set(interests.map(c=>c.id));
+  vectors.forEach((v,i)=>{
+    let length=0;
+    for(const [word,n] of v){
+      const value=(1+Math.log(n))*Math.log((1+list.length)/(frequency.get(word)!));
+      length+=value*value;
+      v.set(word,value);
+    }
+    for(const [word,n] of v){
+      const weight=n/Math.sqrt(length);
+      v.set(word,weight);
+      if(seen.has(list[i].id))profile.set(word,(profile.get(word)||0)+weight);
+    }
+  });
+  vectors.forEach((v,i)=>{
+    let score=0;
+    if(!seen.has(list[i].id))for(const [w,n] of v)score+=n*(profile.get(w)||0);
+    scores.set(list[i].id,score);
+  });
+  return scores;
+}

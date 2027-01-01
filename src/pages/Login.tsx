@@ -1,3 +1,4 @@
+import Passkeys from '../components/Passkeys';
 import { Link } from 'react-router-dom';
 import IdentityPanel from '../components/IdentityPanel';
 import AuthLayout from '../components/AuthLayout';
@@ -197,6 +198,7 @@ const Login = () => {
             </button>
           </form>
       </IdentityPanel>
+      <Passkeys/>
     </AuthLayout>
   );
 };

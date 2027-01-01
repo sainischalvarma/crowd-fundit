@@ -1,0 +1,41 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright-core');
+const {MongoMemoryReplSet}=require('mongodb-memory-server-core');
+const mongoose=require('mongoose');
+test('discoverable passkey enrollment, login, removal and replay rejection',async t=>{
+  const db=await MongoMemoryReplSet.create({replSet:{count:1}});
+  await mongoose.connect(db.getUri());
+  const server=require('node:http').createServer().listen(0,'127.0.0.1');
+  await require('node:events').once(server,'listening');
+  process.chdir(require('node:path').resolve(__dirname,'../..'));
+  const vite=await (await import('vite')).createServer({mode:'demo',cacheDir:'node_modules/.vite-key-test',
+    server:{host:'127.0.0.1',port:5194,strictPort:true,proxy:{'/api':'http://127.0.0.1:'+server.address().port}}});
+  const browser=await chromium.launch({channel:'chrome',args:['--host-resolver-rules=MAP localhost 127.0.0.1']});
+  t.after(async()=>{await browser.close();await vite.close();server.close();await mongoose.disconnect();await db.stop();});
+  await vite.listen();
+  const origin=process.env.FRONTEND_ORIGIN='http://localhost:5194';
+  server.on('request',require('../src/app').createApp({demo:true,owner:async()=>null}));
+  const p=await browser.newPage({baseURL:origin});
+  p.setDefaultTimeout(15000);
+  const cdp=await p.context().newCDPSession(p);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,
+    hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  assert.equal((await p.request.post('/api/users/register',{data:{name:'Key tester',email:'key@example.test',password:'Example-test-191',role:'creator'}})).status(),201);
+  await p.goto('/security');
+  await p.getByText('Add passkey',{exact:true}).click();
+  await p.getByText('Passkey added',{exact:true}).first().waitFor();
+  await p.context().clearCookies();
+  await p.goto('/login');
+  const auth=p.waitForRequest(r=>r.url().endsWith('/passkeys/login'));
+  await p.getByText('Sign in with a passkey').click();
+  const request=await auth;
+  await p.waitForURL('**/creator-dashboard');
+  assert.equal((await p.request.post('/api/passkeys/login',{data:request.postDataJSON(),headers:{Origin:origin}})).status(),401);
+  await p.goto('/security');
+  p.once('dialog',d=>d.accept());
+  await p.getByText('Remove key').click();
+  await p.getByText('Passkey removed',{exact:true}).first().waitFor();
+  assert.equal(await mongoose.model('Passkey').countDocuments(),0);
+});

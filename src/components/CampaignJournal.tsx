@@ -16,6 +16,20 @@ type PrivateData={history:Entry[];revisions?:{title:string;description:string;at
 type Review=Entry&{campaign:{title:string;status:string;currentAmount:number;reportedSpend?:number;endDate:string}|null};
 const root=API_BASE_URL+'/journal/';
 const date=(value:string)=>new Date(value).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+function Report({rows,title,raised,spent}:{rows:Entry[];title:string;raised:number;spent:number}){
+  const photos=rows.filter(r=>r.hasPhoto).sort((a,b)=>Date.parse(a.reviewedAt)-Date.parse(b.reviewedAt));
+  function download(){
+    const lines=[title,'Raised '+money(raised),'Creator-reported expenses '+money(spent),'Only approved updates are included.',
+      ...rows.map(r=>[date(r.reviewedAt),kinds[r.kind],r.amount?money(r.amount):'',r.body].join(' · '))];
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([lines.join('\n\n')],{type:'text/plain;charset=utf-8'}));
+    link.download='campaign-transparency.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  }
+  return <><button type="button" onClick={download}>Download transparency report</button>
+    {photos.length>1&&<div className="impact-pair">{[photos[0],photos[photos.length-1]].map((r,i)=>
+      <figure key={r._id}><img src={root+'photo/'+r._id} loading="lazy" alt={i?'Latest creator photo':'First creator photo'}/>
+        <figcaption>{i?'Latest':'First'} · {date(r.reviewedAt)}</figcaption></figure>)}</div>}</>;
+}
 function useAction(){
   const [busy,setBusy]=useState(false);
   const [result,setResult]=useState('');
@@ -110,6 +124,7 @@ function Compose({campaign,spent,reload}:{campaign:Campaign;spent:number;reload:
           defaultValue={kind==='edit'?campaign.fullDescription:''} placeholder="Describe the change, what it means and what comes next."/></label>
       <p>Share only information you have permission to publish. Keep personal numbers, addresses and receipts out of public updates.</p>
       <label>Public photo · optional<input name="photo" type="file" accept="image/jpeg,image/png"/></label>
+      <p>Pending updates and attachments expire after seven days. Private evidence is removed when the reviewer decides.</p>
       <label>Private evidence · {kind==='expense'?'required':'optional'}<input name="proof" type="file" accept="application/pdf,image/jpeg,image/png" required={kind==='expense'}/></label>
       <p>JPEG or PNG, up to 1.5 MB each. Private evidence also accepts PDF and is removed after the decision.</p>
       <button disabled={busy} className="journal-primary">{busy?'Submitting…':'Send for review'}</button>
@@ -131,7 +146,7 @@ export function Media({campaign:c,fallback}:{campaign:Campaign;fallback:string})
 }
 
 function Share({campaign:c}:{campaign:Campaign}){
-  const url=location.origin+'/campaign/'+c.id;
+  const url=location.origin+(import.meta.env.MODE==='hosted'?'/api/share/':'/campaign/')+c.id;
   const [notice,setNotice]=useState('');
   return <details><summary><QrCode size={17}/>Share campaign & QR code</summary>
     <div className="journal-share"><QRCodeSVG value={url} size={156} marginSize={4} title="Campaign QR code"/>
@@ -184,6 +199,7 @@ export default function CampaignJournal({campaign:c}:{campaign:Campaign}){
           <div>Unreported<strong>{money(Math.max(0,feed.data.raised-feed.data.spent))}</strong></div>
         </div>
         <p>Creator-reported costs reviewed by the platform. Figures do not confirm a bank transfer.</p>
+        <Report title={c.title} {...feed.data}/>
         <h3>Timeline</h3>
         <p>{date(c.createdAt)} · Campaign created</p>
         {[...feed.data.rows].reverse().map(row=><article className="journal-item" key={row._id}>

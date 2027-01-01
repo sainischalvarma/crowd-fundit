@@ -32,4 +32,6 @@ const campaignSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 campaignSchema.index({status:1,endDate:1});
+campaignSchema.index({featured:-1,createdAt:-1,_id:-1});
+campaignSchema.index({creator:1,createdAt:-1});
 module.exports = mongoose.model('Campaign', campaignSchema);

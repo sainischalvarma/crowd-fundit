@@ -12,3 +12,5 @@ Allow: /
 
 User-agent: *
 Allow: /
+
+Sitemap: https://crowd-fundit.vercel.app/api/sitemap.xml

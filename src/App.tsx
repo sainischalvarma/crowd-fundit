@@ -83,12 +83,13 @@ const AppContent = () => {
   return (
     <BrowserRouter useTransitions={false}>
       <div className="min-h-screen flex flex-col">
+        <a className="skip-link" href="#main-content">Skip to content</a>
         <Navbar />
         {(site?.announcement || site?.maintenance) && import.meta.env.MODE==='demo' && <div aria-hidden="true" className="h-12"/>}
         {site?.announcement && <div className="bg-primary text-primary-foreground px-5 py-3 text-sm text-center break-words">{site.announcement}</div>}
         {site?.maintenance && <p className="text-center p-3 bg-muted">Maintenance in progress. New accounts, campaign submissions and donations are paused.</p>}
-        <main className="flex-1">
-          <Suspense fallback={<p className="p-10 text-center" role="status">Loading account…</p>}>
+        <main id="main-content" tabIndex={-1} className="flex-1">
+          <Suspense fallback={<div className="wrap pending-state" role="status">Loading…<i/><i/><i/></div>}>
           <Routes>
             <Route path="/product-tour" element={<Tour/>}/>
             <Route path="/admin" element={import.meta.env.MODE==='showcase'?<Navigate to="/product-tour?view=admin" replace/>:<AdminLogin />} />

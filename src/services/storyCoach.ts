@@ -39,5 +39,19 @@ export function coach(title:string,story:string){
   const eligible=lines.filter(s=>s.length>=20&&s.length<=200&&!s.startsWith('#')&&!s.endsWith('?')&&!sensitive.test(s));
   const summary=privateInfo?'':eligible.map(s=>({s,score:rank(s)})).sort((a,b)=>b.score-a.score)[0]?.s||'';
   const tags=privateInfo?[]:[...freq].sort((a,b)=>b[1]-a[1]).filter(([w,n])=>n>1&&w.length<25).slice(0,4).map(([w])=>w);
-  return {summary,missing,privateInfo,tags,long:lines.some(s=>words(s).length>32)};
+  const warning=/guaranteed (?:return|profit)|double your money|wire (?:me|funds)|send (?:crypto|bitcoin)|pay (?:me )?directly/i.test(title+' '+story);
+  return {warning,summary,missing,privateInfo,tags,long:lines.some(s=>words(s).length>32)};
+}
+
+export function outline(story:string){
+  const parts=new Map<Topic|'other',string[]>();
+  for(const sentence of (story.match(/[^.!?\n]+[.!?]*/gu)||[])){
+    const topic=classify(sentence)||'other';
+    const rows=parts.get(topic)||[];
+    if(sentence.trim())rows.push(sentence.trim());
+    parts.set(topic,rows);
+  }
+  const titles={need:'The need',costs:'Budget',plan:'Plan',impact:'Impact',other:'Background'};
+  return ([...topics,'other'] as const).filter(k=>parts.get(k)?.length)
+    .map(k=>titles[k]+'\n'+parts.get(k)!.join(' ')).join('\n\n');
 }

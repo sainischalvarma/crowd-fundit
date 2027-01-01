@@ -14,7 +14,7 @@ export function CampaignCard({row,saved}:{row:Campaign;saved:ReturnType<typeof u
     const b=e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty('--tilt',((e.clientX-b.left)/b.width-.5)*4+'deg');
   }} onPointerLeave={e=>e.currentTarget.style.removeProperty('--tilt')}>
-    <div className="photo"><img loading="lazy" alt="" src={row.images[0] || fallback} onError={e=>{e.currentTarget.src=fallback;}}/>
+    <div className="photo"><img loading="lazy" alt="" src={row.images[0]?.includes('/api/campaigns/')&&row.images[0].includes('/photo/')?row.images[0]+'?size=card':row.images[0] || fallback} onError={e=>{e.currentTarget.src=fallback;}}/>
       <span>{row.sample?'Sample · ':''}{row.category}</span>
       <button className="icon-btn" onClick={()=>saved.toggle(row.id)} aria-label={(liked?'Unsave ':'Save ')+row.title} aria-pressed={liked}><Heart size={18} fill={liked?'currentColor':'none'}/></button>
     </div>

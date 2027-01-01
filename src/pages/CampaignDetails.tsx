@@ -13,6 +13,7 @@ import { useSaved } from '../hooks/useSaved';
 import fallback from '../assets/hero-crowdfunding.jpg';
 import './campaign.css';
 import CampaignJournal,{Media} from '../components/CampaignJournal';
+import {Studio} from '../components/Studio';
 import {Story} from '../components/Story';
 
 const CampaignDetails = () => {
@@ -75,7 +76,7 @@ const CampaignDetails = () => {
             <Heart size={16} fill={liked?'currentColor':'none'}/>{liked?'Saved':'Save'}
           </button>
           <button type="button" onClick={async () => {
-            try { await navigator.clipboard.writeText(window.location.href); setShare('Link copied'); }
+            try { await navigator.clipboard.writeText(!example&&import.meta.env.MODE==='hosted'?location.origin+'/api/share/'+campaign.id:window.location.href); setShare('Link copied'); }
             catch { setShare('Copy URL from address bar'); }
           }}><Link2 size={17}/><span aria-live="polite">{share}</span></button>
         </div>
@@ -122,6 +123,11 @@ const CampaignDetails = () => {
             {user && user.role!=='admin' && !example && <Link className="block text-center mt-4 text-sm underline" to={'/support?campaign='+campaign.id}>Report this campaign</Link>}
           </aside>
           <article className="campaign-story">
+            <Studio text={campaign.fullDescription}/>
+            {!example&&<details className="studio"><summary>What has been reviewed?</summary>
+              <p>{campaign.creatorVerified?'Identity or organization documents were reviewed.':'No creator verification badge.'}</p>
+              <p>{campaign.evidenceReviewed?'The reviewer checked private supporting documents for this campaign.':'No campaign evidence badge.'} Review does not guarantee an outcome or independently verify how funds were spent.</p>
+            </details>}
             <h2>About this campaign</h2>
             <p>{campaign.shortDescription}</p>
             {campaign.fullDescription !== campaign.shortDescription && <Story text={campaign.fullDescription}/>}

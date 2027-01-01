@@ -150,16 +150,17 @@ class ApiService {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000);
       
-      const response = await request(`${API_BASE_URL}/campaigns`, {
-        signal: controller.signal
-      });
-      
-      clearTimeout(timeoutId);
-      
-      if (!response.ok) throw new Error('Failed to fetch campaigns');
-      const campaigns = await response.json();
-      
-      
+      const campaigns:Campaign[]=[];
+      try{
+        for(let page=1; ;page++){
+          const response=await request(API_BASE_URL+'/campaigns?page='+page,{signal:controller.signal});
+          if(!response.ok)throw new Error('Failed to fetch campaigns');
+          const batch=await response.json();
+          if(Array.isArray(batch)){campaigns.push(...batch);break;}
+          campaigns.push(...batch.rows);
+          if(!batch.more)break;
+        }
+      }finally{clearTimeout(timeoutId);}
       // Transform MongoDB data to match frontend expectations
       const transformedCampaigns = campaigns.map((campaign: any) => ({
         id: campaign._id,

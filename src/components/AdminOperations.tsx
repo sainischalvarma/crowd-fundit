@@ -6,7 +6,7 @@ import {call,useRecords,type Settings} from '../services/operations';
 import {useCampaigns} from '../contexts/CampaignContext';
 
 type Event={_id:string;at:string;action:string;user:string;alert:boolean;device:string};
-type Health={ready:boolean;latency:number;demo:boolean;channels:string[];google:boolean;mail:boolean;documents:boolean;checked:string};
+type Health={incidents?:{_id:string;area:string;status:number;count:number;last:string}[];overdue?:number;ready:boolean;latency:number;demo:boolean;channels:string[];google:boolean;mail:boolean;documents:boolean;checked:string};
 type Security={factor:boolean;events:Event[]};
 type Project={_id:string;title:string;status:string;currentAmount:number};
 type Note={_id:string;date:string;reason:string};
@@ -151,7 +151,10 @@ export function SystemPanel({view}:{view:'security'|'settings'|'health'}){
         <Link to="/security">Manage authenticator and owner sessions →</Link></div>
       <h3>Owner activity and account alerts</h3><History events={data.events}/>
     </>:'ready' in data?<>
-      <p className="ops-meta">Checked {when(data.checked)} · {data.demo?'Practice':'Standard API'}</p>
+      {!!data.incidents?.length&&<div role="alert" className="ops-block"><h3>API incidents · last 24 hours</h3>
+          {data.incidents.map(i=><p key={i._id}>{i.area} · HTTP {i.status} × {i.count} · {when(i.last)}</p>)}</div>}
+        {!!data.overdue&&<p role="status">{data.overdue} unresolved support threads with no update in 24 hours</p>}
+        <p className="ops-meta">Checked {when(data.checked)} · {data.demo?'Practice':'Standard API'}</p>
       <div className="op-grid">
         {Object.entries({'Database':data.ready?'Ready · '+data.latency+' ms':'Unavailable','API':'Responding',
           'Sign-in codes':data.channels.join(' / ')||'Disabled','Google sign-in':data.google?'Configured':'Unavailable',

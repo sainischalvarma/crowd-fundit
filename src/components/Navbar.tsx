@@ -1,3 +1,4 @@
+import {useLanguage,changeLanguage} from '../hooks/useLanguage';
 import {useRecords} from '../services/operations';
 import { NotificationBell } from './Notifications';
 import { Link, NavLink, useLocation } from 'react-router-dom';
@@ -18,6 +19,7 @@ export function Brand() {
 }
 
 export default function Navbar() {
+  const {t,lang}=useLanguage();
   const { user, logout }=useAuth();
   const avatar=useRecords<{avatar:string}>('/profile/photo',!!user,false).data?.avatar;
   const { resolvedTheme, setTheme }=useTheme();
@@ -34,24 +36,27 @@ export default function Navbar() {
   return <header className="mast" onKeyDown={e=>{if(e.key==='Escape'){setOpen(false);setNotice(false);}}}>
     <div className="wrap mast-inner">
       <Brand />
-      <nav aria-label="Main" id="site-links" className={'site-links '+(open?'expanded':'')}>
-        {user && <NavLink to={'/'+user.role+'-dashboard'}>Dashboard</NavLink>}
-        <NavLink to="/explore">Explore</NavLink>
-        {!preview && !user && <Link to="/product-tour">Product tour</Link>}
-        {!user && <Link to="/#how">How it works</Link>}
-        {user && (user.role==='admin'?<Link to="/admin-dashboard?tab=analytics">Analytics</Link>:<NavLink to="/analytics">Analytics</NavLink>)}
-        {!preview && (!user || user.role==='creator') && <Link to={user?'/create-campaign':'/signup?role=creator'}>Start fundraising</Link>}
-        {!preview && !user && <Link to="/signup" className="mobile-link">Sign up</Link>}
-        <Link to="/explore?saved=1" className="mobile-link">Saved campaigns</Link>
-        {user && <Link className="mobile-link" to="/profile">My profile</Link>}
-        {user && <button className="mobile-link" onClick={()=>{logout();setOpen(false);}}>Sign out</button>}
+      <nav aria-label="Main" id="site-links" lang={lang} className={'site-links '+(open?'expanded':'')}>
+        <select className="language-picker" value={lang} aria-label="Language" onChange={e=>changeLanguage(e.target.value)}>
+          <option value="en">EN</option><option value="te">తెలుగు</option><option value="hi">हिन्दी</option>
+        </select>
+        {user && <NavLink to={'/'+user.role+'-dashboard'}>{t('Dashboard')}</NavLink>}
+        <NavLink to="/explore">{t('Explore')}</NavLink>
+        {!preview && !user && <Link to="/product-tour">{t('Product tour')}</Link>}
+        {!user && <Link to="/#how">{t('How it works')}</Link>}
+        {user && (user.role==='admin'?<Link to="/admin-dashboard?tab=analytics">{t('Analytics')}</Link>:<NavLink to="/analytics">{t('Analytics')}</NavLink>)}
+        {!preview && (!user || user.role==='creator') && <Link to={user?'/create-campaign':'/signup?role=creator'}>{t('Start fundraising')}</Link>}
+        {!preview && !user && <Link to="/signup" className="mobile-link">{t('Sign up')}</Link>}
+        <Link to="/explore?saved=1" className="mobile-link">{t('Saved campaigns')}</Link>
+        {user && <Link className="mobile-link" to="/profile">{t('My profile')}</Link>}
+        {user && <button className="mobile-link" onClick={()=>{logout();setOpen(false);}}>{t('Sign out')}</button>}
       </nav>
       <div className="mast-actions">
         {user && <NotificationBell/>}
         <Link to="/explore?saved=1" className="icon-btn hide-small" aria-label="Saved campaigns"><Heart size={19}/></Link>
         <button className="icon-btn" aria-label={dark?'Use light theme':'Use dark theme'} onClick={()=>setTheme(dark?'light':'dark')}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button>
-        {preview ? <Link className="btn-hero compact" to="/product-tour">Product tour</Link> : user ? <><Link className="portrait" to="/profile" aria-label="My profile">{avatar?<img className="rounded-full w-full h-full object-cover" src={avatar} alt=""/>:user.name[0]}</Link><button className="icon-btn hide-small" aria-label="Sign out" onClick={logout}><LogOut size={18}/></button></> :
-          <><Link className="signin" to="/login">Log in</Link><Link className="btn-hero compact" to="/signup">Sign up <ArrowUpRight size={17}/></Link></>}
+        {preview ? <Link className="btn-hero compact" to="/product-tour">{t('Product tour')}</Link> : user ? <><Link className="portrait" to="/profile" aria-label="My profile">{avatar?<img className="rounded-full w-full h-full object-cover" src={avatar} alt=""/>:user.name[0]}</Link><button className="icon-btn hide-small" aria-label="Sign out" onClick={logout}><LogOut size={18}/></button></> :
+          <><Link className="signin" to="/login">{t('Log in')}</Link><Link className="btn-hero compact" to="/signup">{t('Sign up')} <ArrowUpRight size={17}/></Link></>}
         <button className="icon-btn burger" aria-controls="site-links" aria-expanded={open} aria-label="Menu" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
       </div>
     </div>

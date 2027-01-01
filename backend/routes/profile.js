@@ -125,6 +125,8 @@ router.post('/close',limit('close',12,5),safe(async(req,res)=>{
       if(!(await User.updateOne(filter,{$set:{inactive:true},$inc:{sessionVersion:1}},{session})).modifiedCount)return false;
     }else{
       if(!(await User.deleteOne(filter,{session})).deletedCount)return false;
+      await require('./growth').Invite.deleteOne({user:req.user.id},{session});
+      await require('./passkeys').Key.deleteMany({user:req.user.id},{session});
       await Verification.deleteOne({creator:id},{session});
       await Evidence.deleteMany({creator:id},{session});
       await Ticket.deleteMany({requester:id},{session});

@@ -22,3 +22,6 @@ jobs:
       - run: npm run build -- --mode hosted
       - run: npm run build -- --mode showcase
       - run: npm test --prefix backend
+      - run: node --test backend/tests/offline.test.mjs
+      - run: node --test backend/tests/passkeys-ui.js
+      - run: npm run test:verification-ui --prefix backend

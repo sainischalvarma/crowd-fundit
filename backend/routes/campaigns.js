@@ -58,16 +58,21 @@ router.get('/:id/photo/:slot',async(req,res,next)=>{
     if(!/^(cover|[0-7])$/.test(slot))return res.sendStatus(404);
     const row=await Campaign.findById(id).select('status creator images image').lean();
     if(!row)return res.sendStatus(404);
-    const send=()=>{
+    const send=async()=>{
       const src=slot==='cover'?row.image:row.images?.[Number(slot)];
       const match=imageData.exec(src||'');
       if(!match)return res.sendStatus(404);
-      res.set('Cache-Control','private, no-store').type('image/'+match[1]).send(Buffer.from(match[2],'base64'));
+      const bytes=Buffer.from(match[2],'base64');
+      if(req.query.size==='card'&&published.status.$in.includes(row.status)){
+        const thumb=await require('sharp')(bytes).resize({width:640,withoutEnlargement:true}).webp({quality:78}).toBuffer();
+        return res.set('Cache-Control','public, max-age=60, s-maxage=120').type('image/webp').send(thumb);
+      }
+      res.set('Cache-Control','private, no-store').type('image/'+match[1]).send(bytes);
     };
-    if(published.status.$in.includes(row.status))return send();
+    if(published.status.$in.includes(row.status))return await send();
     return authorize('admin','creator')(req,res,()=>{
       if(req.user.role!=='admin'&&row.creator!==req.user.id)return res.sendStatus(404);
-      send();
+      send().catch(next);
     });
   }catch(error){next(error);}
 });
@@ -183,8 +188,20 @@ async function withVerification(campaigns) {
 // Get all campaigns
 router.get('/', async (req, res) => {
   try {
-    const campaigns = await Campaign.find(published).sort({ featured:-1, createdAt: -1 });
-    res.json(await withVerification(campaigns));
+    const paged=req.query.page!==undefined;
+    const page=Number(req.query.page||1);
+    if(!Number.isSafeInteger(page)||page<1||page>10000)return res.sendStatus(400);
+    // Replace inline photos in MongoDB before transferring the directory to Node.
+    const compact=value=>({$cond:[{$eq:[{$substrCP:[{$ifNull:[value,'']},0,11]},'data:image/']},'data:image/',value]});
+    const result=await Campaign.aggregate([
+      {$match:published},{$sort:{featured:-1,createdAt:-1,_id:-1}},
+      ...(paged?[{$skip:(page-1)*36},{$limit:37}]:[]),
+      {$project:{titleKey:0,storyKey:0,reviews:0,revisions:0}},
+      {$set:{images:{$map:{input:{$ifNull:['$images',[]]},as:'src',in:compact('$$src')}},image:compact('$image')}}
+    ]);
+    const campaigns=result.map(row=>Campaign.hydrate(row));
+    const rows=await withVerification(paged?campaigns.slice(0,36):campaigns);
+    res.json(paged?{rows,more:campaigns.length>36}:rows);
   } catch (error) {
     res.status(500).json({ error: 'Campaign request failed' });
   }

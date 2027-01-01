@@ -22,9 +22,11 @@ function createApp({ demo = false, practiceKeys, readiness = checkDatabase, prov
   const app = express();
   if (process.env.VERCEL === '1') app.set('trust proxy', 1);
   app.locals.demo = demo;
+  app.locals.origins=origins;
   app.locals.practiceKey = practiceKeys?.verification;
   app.locals.providers = providers || require('./identity').identityProviders(demo);
   app.locals.owner = () => owner(demo);
+  app.use(require('./monitor').observe);
   app.use(helmet({ strictTransportSecurity: production ? undefined : false }));
   app.use(cors({ origin: origins, credentials: true }));
   app.get('/health/live', (req, res) => res.json({ status: 'ok' }));
@@ -71,6 +73,8 @@ function createApp({ demo = false, practiceKeys, readiness = checkDatabase, prov
   app.use('/api/campaigns', express.json({ limit: '3mb' }), campaignRoutes);
   app.use('/api/verification',express.json({limit:'4kb'}),verificationRouter(demo,practiceKeys?.verification));
   app.use('/api/identity', express.json({limit:'16kb'}), identityRouter(demo, app.locals.providers));
+  app.use('/api',require('../routes/growth').router);
+  app.use('/api/passkeys',express.json({limit:'32kb'}),require('../routes/passkeys').router);
   app.use('/api/security', express.json({limit:'8kb'}), require('../routes/security'));
   app.use('/api/users', express.json({ limit: '16kb' }), userRoutes);
   app.use((err, req, res, next) => {

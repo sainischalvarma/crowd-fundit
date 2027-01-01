@@ -27,3 +27,12 @@ test('directory handles typos, location and related interests',()=>{
   assert.equal(relevance(c,'music'),0);
   assert.equal(affinity(c,{category:'Education',tags:['books']}),4);
 });
+
+import {recommendationScores} from '../../src/services/discovery.ts';
+test('local interest profiles boost related stories and highlight questionable claims',()=>{
+  const rows=['school library','library books','trees'].map((title,i)=>({title,id:String(i)}));
+  const scores=recommendationScores(rows,[rows[0]]);
+  assert.ok(scores.get('1')>scores.get('2'));
+  assert.equal(scores.get('0'),0);
+  assert.ok(coach('Campaign','Guaranteed profit for backers').warning);
+});

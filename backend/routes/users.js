@@ -67,6 +67,7 @@ router.post('/register', require('../src/operations').policy, async (req, res) =
     if ((await req.app.locals.owner())?.email === email.toLowerCase()) return res.sendStatus(409);
     const user = await User.create({ name: name.trim(), email: email.toLowerCase(),
       password: await bcrypt.hash(password, 12), role });
+    await require('./growth').credit(req,res);
     res.status(201).json(await startSession(res, user, false));
   } catch (error) {
     res.sendStatus(error.code === 11000 ? 409 : 500);

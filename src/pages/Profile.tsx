@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Bell, Camera, Download, Fingerprint, Globe2, ShieldCheck, UserRound} from 'lucide-react';
 import {useQueryClient} from '@tanstack/react-query';
+import {Invite} from '../components/Studio';
 import {useAuth} from '../contexts/AuthContext';
 import IdentityPanel,{GoogleButton} from '../components/IdentityPanel';
 import {API_BASE_URL,identity,type SignInOptions} from '../services/api';
@@ -105,6 +106,7 @@ function Settings({account:a}:{account:Account}){
               try{await identity('link/google',{credential});}finally{setAttempt(i=>i+1);}
             },'Google connected.')}/></details>}
         <Link to="/security">Account security →</Link>
+        {user?.role!=='admin'&&<Invite/>}
       </section>
     </div><div>
       <section><h2><Bell/>Notifications</h2>

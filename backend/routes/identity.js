@@ -154,6 +154,7 @@ function identityRouter(demo, providers=identityProviders(demo)) {
     if (contact.email && contact.email === (await req.app.locals.owner())?.email) return res.sendStatus(403);
     const verified=demo?{}:row.channel==='sms'?{phoneVerifiedAt:new Date()}:{emailVerifiedAt:new Date()};
     const user=await User.create({...contact,...verified,name:name.trim(),role,googleId:row.googleId});
+    await require('./growth').credit(req,res);
     res.status(201).json(await startSession(res,user,false,undefined,row.googleId?'Google':row.channel+' OTP'));
   }));
 

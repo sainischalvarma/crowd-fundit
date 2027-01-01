@@ -1,3 +1,4 @@
+import Passkeys from '../components/Passkeys';
 import {useEffect,useState,type FormEvent} from 'react';
 import {Link} from 'react-router-dom';
 import {QRCodeSVG} from 'qrcode.react';
@@ -61,6 +62,7 @@ export default function Security(){
   return <section className="max-w-5xl mx-auto px-4 pt-12 pb-20 space-y-6">
     <Link className="font-semibold text-primary" to="/profile">← Profile settings</Link>
     <h1 className="font-bold text-4xl tracking-tight">Account security</h1>
+    {!admin&&<Passkeys manage/>}
     {!settings?warning || <p role="status">Loading security settings…</p>:
     <div className="grid md:grid-cols-2 gap-5 items-start">
       <div className="space-y-5 min-w-0">

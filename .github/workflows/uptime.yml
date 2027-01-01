@@ -1,0 +1,22 @@
+name: Production availability
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  deployment_status:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.event_name != 'deployment_status' || (github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify production readiness and public pages
+        run: |
+          set -eo pipefail
+          base=https://crowd-fundit.vercel.app
+          curl --fail --silent --show-error --retry 2 --max-time 15 "$base/api/health/ready" | jq -e '.status=="ready"'
+          curl --fail --silent --show-error --retry 2 --max-time 15 "$base/api/config" | jq -e '.contributions=="disabled"'
+          curl --fail --silent --show-error --retry 2 --max-time 15 "$base/explore" | grep -q 'id="root"'
+          curl --fail --silent --show-error --retry 2 --max-time 15 "$base/api/sitemap.xml" | grep -q '<urlset'

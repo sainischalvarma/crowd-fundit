@@ -105,7 +105,11 @@ router.get('/health',safe(async(req,res)=>{
   let ready=true;
   try{await req.app.locals.readiness();}catch{ready=false;}
   const providers=req.app.locals.providers;
-  res.json({ready,latency:Date.now()-start,demo:req.app.locals.demo,
+  const latency=Date.now()-start;
+  const since=new Date(start-86400000);
+  const incidents=ready?await require('../src/monitor').Incident.find({last:{$gte:since}},'area status count last').sort({last:-1}).limit(40).lean():[];
+  const overdue=ready?await Ticket.countDocuments({updatedAt:{$lt:since},status:{$ne:'Resolved'}}):null;
+  res.json({ready,latency,incidents,overdue,demo:req.app.locals.demo,
     channels:providers.channels,google:!!providers.clientId,mail:!!providers.notify,
     documents:req.app.locals.demo||/^[0-9a-f]{64}$/i.test(process.env.VERIFICATION_KEY_HEX||''),
     checked:new Date()});

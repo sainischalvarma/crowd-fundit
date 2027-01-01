@@ -17,7 +17,7 @@ const postSchema=new mongoose.Schema({
   campaign:{type:id,ref:'Campaign'},creator:id,kind:{type:String,enum:kinds},body:String,
   status:{type:String,enum:['pending','approved','rejected'],default:'pending'},
   amount:Number,date:Date,previous:String,note:String,reviewedAt:Date,
-  photo:{type:Buffer,select:false},hasPhoto:Boolean,proof:{type:Buffer,select:false},proofType:String
+  expiresAt:{type:Date,expires:0},photo:{type:Buffer,select:false},hasPhoto:Boolean,proof:{type:Buffer,select:false},proofType:String
 },{timestamps:true});
 postSchema.index({campaign:1,status:1,reviewedAt:-1});
 postSchema.index({status:1,createdAt:1});
@@ -39,6 +39,16 @@ const accessible=campaign=>Campaign.findOne({_id:campaign,status:{$in:publicStat
 const context=p=>'journal:'+p.campaign+':'+p._id;
 function journal(demo,practiceKey){
   const router=express.Router();
+  // Backfill pre-retention submissions before accessing private evidence.
+  let upgraded;
+  router.use(async(req,res,next)=>{
+    try{
+      upgraded??=Post.collection.updateMany({status:'pending',expiresAt:{$exists:false}},
+        [{$set:{expiresAt:{$add:['$createdAt',604800000]}}}]).catch(e=>{upgraded=undefined;throw e;});
+      await upgraded;
+      next();
+    }catch(error){next(error);}
+  });
   const secret=process.env.VERIFICATION_KEY_HEX;
   const key=demo?(practiceKey||randomBytes(32)):/^[a-f0-9]{64}$/i.test(secret||'')?Buffer.from(secret,'hex'):null;
   router.use((req,res,next)=>{res.set('Cache-Control','private, no-store');next();});
@@ -56,16 +66,16 @@ function journal(demo,practiceKey){
   }));
   router.use(authorize(),express.json({limit:'12kb'}));
   router.get('/queue',authorize('admin'),safe(async(req,res)=>{
-    res.json(await Post.find({status:'pending'}).sort({createdAt:1}).limit(25)
+    res.json(await Post.find({status:'pending',expiresAt:{$gt:new Date()}}).sort({createdAt:1}).limit(25)
       .populate('campaign','title status endDate currentAmount reportedSpend').lean());
   }));
   router.get('/review-photo/:id',authorize('admin'),safe(async(req,res)=>{
-    const row=await Post.findOne({_id:req.params.id,status:'pending',hasPhoto:true}).select('_id +photo');
+    const row=await Post.findOne({_id:req.params.id,status:'pending',expiresAt:{$gt:new Date()},hasPhoto:true}).select('_id +photo');
     if(!row)return res.sendStatus(404);
     res.type('image/jpeg').send(row.photo);
   }));
   router.get('/proof/:id',authorize('admin'),safe(async(req,res)=>{
-    const row=await Post.findOne({_id:req.params.id,status:'pending'}).select('campaign proofType +proof');
+    const row=await Post.findOne({_id:req.params.id,status:'pending',expiresAt:{$gt:new Date()}}).select('campaign proofType +proof');
     if(!row?.proof||!key)return res.sendStatus(404);
     res.attachment('proof.'+row.proofType).type('application/octet-stream').send(decrypt(row.proof,key,context(row)));
   }));
@@ -117,7 +127,7 @@ function journal(demo,practiceKey){
       if(!c||c.creator!==req.user.id)return res.sendStatus(404);
       const {kind,body,date,amount}=req.body||{};
       if(!kinds.includes(kind)||!text(body,kind==='edit'?20000:2500))return res.sendStatus(400);
-      const row=new Post({campaign:c.id,creator:req.user.id,kind,body:body.trim()});
+      const row=new Post({expiresAt:new Date(Date.now()+7*86400000),campaign:c.id,creator:req.user.id,kind,body:body.trim()});
       if(kind==='outcome'&&c.status==='active')return res.sendStatus(409);
       if(kind==='extension'||kind==='milestone'){
         if(typeof date!=='string'||!/^\d{4}-\d\d-\d\d$/.test(date))return res.sendStatus(400);
@@ -163,7 +173,7 @@ function journal(demo,practiceKey){
     if(!['approved','rejected'].includes(decision)||typeof note!=='string'||note.length>500||
       (decision==='rejected'&&!note.trim()))return res.sendStatus(400);
     const row=await mongoose.connection.transaction(async session=>{
-      const post=await Post.findOne({_id:req.params.id,status:'pending'}).session(session);
+      const post=await Post.findOne({_id:req.params.id,status:'pending',expiresAt:{$gt:new Date()}}).session(session);
       if(!post)return null;
       if(decision==='approved'&&post.proofType&&req.body.reviewedProof!==true)return null;
       if(decision==='approved'){
@@ -185,7 +195,7 @@ function journal(demo,practiceKey){
         c.lastPostAt=new Date();
         await c.save({session});
       }
-      const unset={proof:1};
+      const unset={proof:1,expiresAt:1};
       if(decision==='rejected')Object.assign(unset,{photo:1,hasPhoto:1});
       await Post.updateOne({_id:post.id},{$set:{status:decision,note:note.trim(),reviewedAt:new Date()},$unset:unset},{session});
       await audit(req,'Campaign',String(post.campaign),post.kind+' '+decision,note.trim(),session);

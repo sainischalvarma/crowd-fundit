@@ -139,6 +139,12 @@ test('mobile creator submits, revises and receives approval', async t => {
   await creator.locator('input[type=date]').fill(new Date(Date.now()+10*86400000).toISOString().slice(0,10));
   await click(creator,'Next');
   await creator.getByPlaceholder(/detailed description/).fill('Help us supply classroom desks.');
+  await creator.evaluate(()=>Object.defineProperty(window,'LanguageModel',{value:undefined,configurable:true}));
+  await click(creator,'Rewrite or translate');
+  await click(creator,'Preview on device');
+  await click(creator,'Use this version');
+  await click(creator,'Undo rewrite');
+  assert.equal(await creator.getByPlaceholder(/detailed description/).inputValue(),'Help us supply classroom desks.');
   await click(creator,'Use as summary');
   await visible(creator,'Undo summary');
   if(process.env.JOURNAL_PREVIEW_DIR)await creator.locator('.coach').screenshot({
@@ -355,6 +361,9 @@ test('mobile creator submits, revises and receives approval', async t => {
   await click(donor,'Send question');
   await visible(donor,'Question sent privately.');
   await click(donor,'Share campaign & QR code');
+  const transparency=donor.waitForEvent('download');
+  await click(donor,'Download transparency report');
+  assert.equal((await transparency).suggestedFilename(),'campaign-transparency.txt');
   const qr=donor.waitForEvent('download');
   await click(donor,'Download QR');
   assert.equal((await qr).suggestedFilename(),'campaign-qr.svg');
@@ -397,6 +406,9 @@ test('mobile creator submits, revises and receives approval', async t => {
   for(const page of [donor,creator,admin])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await creator.goto(origin+'/profile');
   await creator.getByLabel('Your story').waitFor();
+  await click(creator,'Invite a friend');
+  await creator.getByLabel('Invitation link').waitFor();
+  assert.match(await creator.getByLabel('Invitation link').inputValue(),/api\/invite\//);
   assert.ok(await creator.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await creator.getByLabel('Your story').fill('Our fictional library project');
   await creator.getByRole('button',{name:'Save profile'}).click();

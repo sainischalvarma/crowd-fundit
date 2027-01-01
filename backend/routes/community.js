@@ -62,7 +62,7 @@ router.post('/moderate/:id',admin,safe(async(req,res)=>{
 async function risks(){
   const [campaigns,reports,cases]=await Promise.all([
     Campaign.find({status:{$in:['active','pending','paused','completed','expired']}},
-      'title creator currentAmount raised reportedSpend +titleKey +storyKey').lean(),
+      'title description creator currentAmount raised reportedSpend +titleKey +storyKey').lean(),
     Ticket.aggregate([{$match:{campaign:{$ne:null},status:{$ne:'Resolved'}}},
       {$group:{_id:'$campaign',n:{$sum:1},last:{$max:'$updatedAt'}}}]),
     Case.find().lean()
@@ -77,6 +77,9 @@ async function risks(){
     const id=String(c._id),report=reportMap.get(id),review=reviewMap.get(id);
     const reasons=[];
     let score=0;
+    if(/guaranteed (?:return|profit)|double your money|wire (?:me|funds)|send (?:crypto|bitcoin)|pay (?:me )?directly/i.test(c.title+' '+c.description)){
+      reasons.push('Review financial promises or external payment instructions');score+=35;
+    }
     if(report){reasons.push(report.n+' open reports');score+=Math.min(60,30*report.n);}
     if(groups.get(c.storyKey)?.size>1){reasons.push('Same story across creators');score+=40;}
     if(groups.get(c.titleKey)?.size>1){reasons.push('Same title across creators');score+=10;}

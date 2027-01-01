@@ -321,3 +321,25 @@ input[type=checkbox] {accent-color:var(--green);flex-shrink:0}
  html:focus-within,html {scroll-behavior:auto!important}
  *,*::before,*::after {animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+.action-line{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem;overflow-wrap:anywhere}
+.action-line>*{min-width:0;max-width:100%}
+.action-line :is(button,a),.pulse-panel button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;color:var(--green);font-weight:700;background:color-mix(in srgb,var(--green) 8%,var(--paper));border-radius:12px;padding:9px 14px;min-height:44px;white-space:normal}
+.action-line :is(button,a):hover,.pulse-panel button:hover{background:var(--green);color:var(--paper)}
+.action-line :is(input:not([type=checkbox]),select),.pulse-panel textarea{background:var(--paper);border:1px solid hsl(var(--input));padding:11px;border-radius:12px;font-size:16px;max-width:100%}
+.pulse-panel{margin:18px 0;padding:clamp(16px,3vw,28px);border:1px solid hsl(var(--border));border-radius:22px;background:var(--paper);color:var(--ink);overflow-wrap:anywhere;min-width:0}
+.pulse-panel h2{font-size:1.25rem;font-weight:800;margin-right:auto}
+.pulse-panel p{color:var(--dim);font-size:.9rem;margin:8px 0}
+.pulse-panel :is(article,details,blockquote,form){border-top:1px solid hsl(var(--border));padding-top:14px;margin-top:14px}
+.pulse-panel textarea{display:block;width:100%;min-height:92px;margin:10px 0}
+.pulse-panel button:disabled{opacity:.55;cursor:default}
+.pulse-panel summary,.action-line summary{cursor:pointer;padding:10px 0;font-weight:650}
+.daily-bars{height:110px;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid hsl(var(--border))}
+.daily-bars span{flex:1;background:var(--green);border-radius:5px 5px 0 0}
+@media(max-width:600px){
+ .browse .action-line>input{width:100%}
+ .action-line label{display:flex;align-items:center;min-height:44px;gap:8px}
+ .action-line input[type=checkbox]{width:18px;height:18px;accent-color:var(--green)}
+ .pulse-panel button{flex:auto}
+ .pulse-panel .action-line h2{width:100%}
+}

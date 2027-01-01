@@ -9,6 +9,7 @@ import { AuthProvider } from "./contexts/AuthProvider";
 import { useAuth } from "./contexts/AuthContext";
 import { CampaignProvider } from "./contexts/CampaignProvider";
 import Navbar from "./components/Navbar";
+import Install from './components/Install';
 import Footer from "./components/Footer";
 import Landing from "./pages/Landing";
 import Explore from "./pages/Explore";
@@ -182,6 +183,7 @@ const AppContent = () => {
           </Routes>
           </Suspense>
         </main>
+        {import.meta.env.PROD&&<Install/>}
         <Footer />
       </div>
     </BrowserRouter>

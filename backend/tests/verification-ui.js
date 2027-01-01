@@ -294,6 +294,10 @@ test('mobile creator submits, revises and receives approval', async t => {
     await admin.setViewportSize({width:390,height:844});
   }
   await tab('Analytics');
+  await admin.getByLabel('Performance period').selectOption('7');
+  const reportDownload=admin.waitForEvent('download');
+  await admin.locator('.pulse-panel').getByRole('button',{name:'Export CSV'}).click();
+  assert.match((await reportDownload).suggestedFilename(),/^campaigns-.*csv$/);
   await visible(admin,'New campaigns by category');
   await tab('Security centre');
   await visible(admin,'Owner activity and account alerts');
@@ -311,6 +315,11 @@ test('mobile creator submits, revises and receives approval', async t => {
   await donor.getByLabel('Details').fill('Please verify this test case.');
   await click(donor,'Submit report');
   await visible(donor,'Request received. Follow the conversation below.');
+  await tab('Risk alerts');
+  await admin.locator('.pulse-panel summary').filter({hasText:campaign.title}).click();
+  await admin.getByLabel('Review note for '+campaign.title).fill('Checking the supporting evidence');
+  await admin.locator('.pulse-panel').getByRole('button',{name:'Investigating'}).click();
+  await visible(admin,'Review saved');
   await tab('Reported campaigns');
   await admin.locator('.ops summary').first().click();
   await admin.getByLabel('Reply',{exact:true}).fill('We are investigating this report.');
@@ -371,6 +380,18 @@ test('mobile creator submits, revises and receives approval', async t => {
     await donor.locator('#journal').screenshot({path:require('node:path').join(process.env.JOURNAL_PREVIEW_DIR,'campaign.png')});
     await donor.setViewportSize({width:390,height:844});
   }
+  await donor.getByPlaceholder('Leave a message of support').fill('So excited for these students!');
+  await click(donor,'Submit encouragement');
+  await visible(donor,'Sent for moderation.');
+  await admin.goto(origin+'/admin-dashboard?tab=review');
+  await click(admin,'Publish message');
+  await visible(admin,'Message approved');
+  await donor.reload();
+  await visible(donor,'So excited for these students!');
+  await donor.goto(origin+'/explore');
+  await donor.getByLabel('Search campaigns').fill('classrom');
+  await donor.locator('.fund-grid').getByRole('link',{name:/Community classroom/}).first().waitFor();
+  assert.ok(await donor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await donor.goto(origin+'/donor-dashboard?tab=updates');
   await donor.getByRole('link',{name:/Community classroom · View timeline/}).waitFor();
   for(const page of [donor,creator,admin])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

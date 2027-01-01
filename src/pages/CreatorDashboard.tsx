@@ -1,3 +1,4 @@
+import {Insights} from '../components/Community';
 import WorkspaceNav from '../components/WorkspaceNav';
 import Notifications from '../components/Notifications';
 import { useState } from 'react';
@@ -221,6 +222,7 @@ function Fundraising({tab,id}:{tab:Tab;id:string}) {
         <Link to="/create-campaign">Create a campaign →</Link></div>}
     </>}
     {tab==='campaigns' && <>{notice}<SubmissionQueue onRevised={()=>void refetch()}/></>}
+    {tab==='analytics'&&<Insights/>}
     {(tab==='analytics'||(overview && !!campaigns.length)) && <Chart rows={inbox.rows} campaigns={published}/>}
     {(!overview || !!published.length) && <section className="creator-panel">
       <div className="creator-line"><h2>Published campaigns</h2>{overview && <Link to={link('campaigns')}>View all →</Link>}</div>

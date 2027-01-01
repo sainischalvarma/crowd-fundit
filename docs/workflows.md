@@ -101,3 +101,19 @@ Signed-in users can open /support or report a published campaign from its detail
 Changes require confirmation and use a revision check to prevent overwriting newer settings. An empty banner hides the announcement. The footer applies to direct verification emails. Code text and expiry instructions remain fixed. Disabling registration retains existing sign-in access. Maintenance pauses registration, campaign submissions, revisions, evidence uploads and practice contributions. Reading, owner administration and support remain available. The emergency donation switch cannot enable real payments.
 
 System health checks database access and reports configured authentication services. It does not send messages or validate delivery. Run npm test from the backend directory for API checks. Run npm run test:verification-ui there with Chrome installed to exercise the owner dashboard using fictional data.
+
+### Discovery and community
+
+Explore matches titles, summaries, creators, categories, tags and locations. Search terms are saved on Enter or on opening a result. Clear history removes the six most recent searches and visits stored under the current account or guest browser key. Saved campaigns remain separate. For you uses saved and viewed campaigns. Trending ranks by average daily backers. Sample campaign totals are fictional.
+
+On published campaigns a signed-in member can cheer once, remove their cheer or submit a message. The owner moderates messages under Review queue. One pending message is allowed per member per campaign. The latest 30 approved messages are public without account details. Private questions and local notes remain separate. Account export and deletion include community entries.
+
+### Risk and reporting
+
+Risk alerts lists campaigns with open reports (30 points each up to 60), cross-creator story or title matches (40 or 10), or spending above recorded funding (50). The total is capped at 100. This ranking is a review aid. It never suspends accounts or campaigns. Owner decisions require a private note and create an audit record. Changed report timestamps or signal lists bring the case back for review.
+
+Creator and owner Analytics compare 7, 30 or 90 UTC calendar days including today against the preceding equal window. The current day is partial. The CSV includes per-campaign contributions, previous totals, and current cheers and approved messages created in the window. Creators only see their campaigns. Practice donations are excluded in hosted mode.
+
+### Mobile access
+
+Production builds include an install option above the footer. Browser support varies. Only the offline information page is pre-cached. Sign-in, messaging and data access require connectivity. After building showcase mode, run node --test backend/tests/offline.test.mjs from the project root with Chrome installed to check mobile search, cache contents and reconnection.

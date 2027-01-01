@@ -62,6 +62,7 @@ function createApp({ demo = false, practiceKeys, readiness = checkDatabase, prov
     }catch(error){next(error);}
   });
   app.use('/api/journal',require('../routes/journal').journal(demo,practiceKeys?.evidence));
+  app.use('/api/community',express.json({limit:'4kb'}),require('../routes/community').router);
   app.use('/api/profile',require('../routes/profile'));
   app.use('/api/notifications',express.json({limit:'8kb'}),require('../routes/notifications'));
   app.use('/api/support',express.json({limit:'8kb'}),require('../routes/support'));

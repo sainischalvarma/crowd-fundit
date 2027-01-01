@@ -1,3 +1,5 @@
+import {affinity,historyList} from '../services/discovery';
+import {Community} from '../components/Community';
 import { samples } from '../sampleCampaigns';
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -15,11 +17,14 @@ import {Story} from '../components/Story';
 
 const CampaignDetails = () => {
   const { id } = useParams<{ id: string }>();
-  const { getCampaignById, loading, loadError } = useCampaigns();
+  const { getActiveCampaigns, getCampaignById, loading, loadError } = useCampaigns();
   const { user } = useAuth();
   const saved = useSaved();
   const example = samples.find(row=>row.id===id);
   const campaign = example ?? getCampaignById(id || '');
+  useEffect(()=>{
+    if(campaign)historyList('discover-'+(user?.id||'guest'),campaign.id);
+  },[campaign,user?.id]);
   const [demoEnabled, setDemoEnabled] = useState(false);
   useEffect(() => {
     if (import.meta.env.MODE !== 'demo') return;
@@ -124,6 +129,12 @@ const CampaignDetails = () => {
         </div>
 
         {!example&&<CampaignJournal key={campaign.id} campaign={campaign}/>}
+        {!example&&<Community key={'community-'+campaign.id} id={campaign.id}/>}
+        <div className="action-line my-6">Explore more
+          {[...getActiveCampaigns(),...samples].filter(c=>c.id!==campaign.id)
+            .sort((a,b)=>affinity(b,campaign)-affinity(a,campaign)).slice(0,3)
+            .map(c=><Link key={c.id} to={'/campaign/'+c.id}>{c.title}{c.sample?' · Sample':''}</Link>)}
+        </div>
         {/* Rewards Section */}
         {campaign.rewards && campaign.rewards.length > 0 && (
           <div className="mb-8">

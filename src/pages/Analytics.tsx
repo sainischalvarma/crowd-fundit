@@ -1,3 +1,4 @@
+import {Insights} from '../components/Community';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -50,8 +51,9 @@ export default function Analytics() {
     <main className="container mx-auto py-12 px-5 max-w-5xl">
       <h1 className="text-3xl font-bold mb-2">Funding analytics</h1>
       <p className="text-muted-foreground mb-8">
-        {donor ? 'Your demo contributions' : user?.role === 'admin' ? 'All demo campaigns' : 'Your campaigns'} · All time
+        {import.meta.env.MODE==='demo'&&'Practice · '}{donor ? 'Your contributions' : user?.role === 'admin' ? 'All campaigns' : 'Your campaigns'} · All time
       </p>
+      {!donor&&<Insights/>}
       <dl className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         {stats.map(([label, value]) => (
           <div className="card-elegant p-5" key={label}>

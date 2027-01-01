@@ -18,3 +18,12 @@ test('coach suppresses suggestions with contact details and handles blank drafts
     assert.deepEqual(result.tags,[]);
   }
 });
+
+import {relevance,affinity} from '../../src/services/discovery.ts';
+test('directory handles typos, location and related interests',()=>{
+  const c={title:'Reading room',category:'Education',location:'Hyderabad',tags:['books']};
+  assert.ok(relevance(c,'readign hyderbad'));
+  assert.ok(relevance(c,'reading')>relevance(c,'readign'));
+  assert.equal(relevance(c,'music'),0);
+  assert.equal(affinity(c,{category:'Education',tags:['books']}),4);
+});

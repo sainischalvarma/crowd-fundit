@@ -141,6 +141,7 @@ function Share({campaign:c}:{campaign:Campaign}){
             else{await navigator.clipboard.writeText(url);setNotice('Campaign link copied.');}}
           catch(e){if((e as Error).name!=='AbortError')setNotice(url);}
         }}><Share2 size={16}/>Share</button>
+        <a href={'mailto:?subject='+encodeURIComponent(c.title)+'&body='+encodeURIComponent(url)}>Email</a>
         <a href={'https://wa.me/?text='+encodeURIComponent(c.title+' '+url)} target="_blank" rel="noreferrer">WhatsApp ↗</a>
         <button onClick={e=>{
           const svg=e.currentTarget.closest('.journal-share')?.querySelector('svg');

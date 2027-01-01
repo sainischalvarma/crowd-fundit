@@ -1,3 +1,4 @@
+import {Moderation,Risks,Insights} from '../components/Community';
 import {ReviewUpdates} from '../components/CampaignJournal';
 import {lazy} from 'react';
 const Support=lazy(()=>import('./Support'));
@@ -260,9 +261,11 @@ export default function AdminDashboard() {
       })}
     </WorkspaceNav>
     <div className="dash-content">
+      {active==='alerts'&&<Risks/>}
+      {active==='analytics'&&<Insights/>}
       {active==='support'||active==='reports'?<Support key={active} kind={active}/>:
         active==='health'||active==='settings'||active==='security'?<SystemPanel key={active} view={active}/>:
-        active==='notifications'?<Notifications/>:active==='verification'?<VerificationPanel admin/>:active==='review'?<><SubmissionQueue admin/><ReviewUpdates/></>:<Reports key={active} view={active} go={setActive}/>}
+        active==='notifications'?<Notifications/>:active==='verification'?<VerificationPanel admin/>:active==='review'?<><SubmissionQueue admin/><ReviewUpdates/><Moderation/></>:<Reports key={active} view={active} go={setActive}/>}
     </div>
   </div></div>;
 }

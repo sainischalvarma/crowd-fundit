@@ -97,7 +97,7 @@ router.post('/',safe(async(req,res)=>{
 router.get('/export',limit('export',30,5),safe(async(req,res)=>{
   const id=req.user.id;
   const {Post,Question,Follow}=require('./journal');
-  const [account,campaigns,donations,verification,tickets,activity,following,questions,updates]=await Promise.all([
+  const [account,campaigns,donations,verification,tickets,activity,following,questions,updates,community]=await Promise.all([
     User.findById(id).select(fields).lean(),Campaign.find({creator:id}).select('-images -image').lean(),
     Donation.find({donor:id}).select('campaign amount anonymous createdAt message thanks transactionId').lean(),
     Verification.findOne({creator:id}).select('status kind submittedAt decisions.status decisions.note decisions.at').lean(),
@@ -105,9 +105,10 @@ router.get('/export',limit('export',30,5),safe(async(req,res)=>{
     Activity.find({user:id}).select('at device action').lean(),
     Follow.find({user:id}).select('campaign since').lean(),
     Question.find({$or:[{user:id},{creator:id}]}).select('campaign body answer createdAt updatedAt').lean(),
-    Post.find({creator:id}).select('campaign kind status body previous amount date note createdAt reviewedAt').lean()
+    Post.find({creator:id}).select('campaign kind status body previous amount date note createdAt reviewedAt').lean(),
+    require('./community').Entry.find({user:id}).select('campaign kind status body createdAt').lean()
   ]);
-  res.attachment('crowdfundit-account.json').json({account:own(account),campaigns,donations,verification,tickets,activity,following,questions,updates});
+  res.attachment('crowdfundit-account.json').json({account:own(account),campaigns,donations,verification,tickets,activity,following,questions,updates,community});
 }));
 router.post('/close',limit('close',12,5),safe(async(req,res)=>{
   const action=req.body?.action;
@@ -128,6 +129,7 @@ router.post('/close',limit('close',12,5),safe(async(req,res)=>{
       await Evidence.deleteMany({creator:id},{session});
       await Ticket.deleteMany({requester:id},{session});
       const {Post,Question,Follow}=require('./journal');
+      await require('./community').Entry.deleteMany({user:id},{session});
       await Follow.deleteMany({user:id},{session});
       await Question.deleteMany({$or:[{user:id},{creator:id}]},{session});
       await Post.deleteMany({creator:id,status:{$ne:'approved'}},{session});

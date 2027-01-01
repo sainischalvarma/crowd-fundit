@@ -28,7 +28,11 @@ async function normalize(file) {
   const bytes=await image.rotate().resize({width:2400,height:2400,fit:'inside',withoutEnlargement:true})
     .flatten({background:'#ffffff'}).jpeg({quality:90}).toBuffer();
   if(bytes.length>maxSize) throw new Error('Size');
-  return {type:'jpg',bytes};
+  const tiny=await sharp(bytes).resize(96,96,{fit:'fill'}).greyscale().raw().toBuffer();
+  const {entropy}=await sharp(tiny,{raw:{width:96,height:96,channels:1}}).stats();
+  const warning=Math.min(metadata.width,metadata.height)<320?'Low resolution. Confirm the original is legible.':
+    entropy<1?'Very little visual detail. Check for a blank or obscured image.':undefined;
+  return {type:'jpg',bytes,warning};
 }
 
 // The authenticated context binds each file to a particular creator, revision and slot.

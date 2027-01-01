@@ -30,6 +30,8 @@ const PublicCreator = lazy(() => import("./pages/PublicCreator"));
 const Profile = lazy(() => import("./pages/Profile"));
 import NotFound from "./pages/NotFound";
 
+import Inbox from './components/Notifications';
+const PublicHub=lazy(()=>import('./pages/PublicHub'));
 const queryClient = new QueryClient();
 
 // Protected Route Component
@@ -91,10 +93,12 @@ const AppContent = () => {
         <main id="main-content" tabIndex={-1} className="flex-1">
           <Suspense fallback={<div className="wrap pending-state" role="status">Loading…<i/><i/><i/></div>}>
           <Routes>
-            <Route path="/product-tour" element={<Tour/>}/>
+            {(['about','help','status','start'] as const).map(page=><Route key={page} path={'/'+page} element={<PublicHub key={page} page={page}/>}/>)}
+            <Route path="/product-tour"  element={<Tour/>}/>
             <Route path="/admin" element={import.meta.env.MODE==='showcase'?<Navigate to="/product-tour?view=admin" replace/>:<AdminLogin />} />
             <Route path="/support" element={<ProtectedRoute><Support/></ProtectedRoute>}/>
-            <Route path="/security" element={<ProtectedRoute><Security/></ProtectedRoute>}/>
+            <Route path="/inbox" element={<ProtectedRoute><div className="wrap py-10"><Inbox/></div></ProtectedRoute>}/>
+            <Route path="/security"  element={<ProtectedRoute><Security/></ProtectedRoute>}/>
             <Route path="/forgot-password" element={import.meta.env.MODE==='showcase'?<Navigate to="/product-tour" replace/>:<Recovery/>}/>
             <Route path="/privacy" element={<Information privacy />} />
             <Route path="/terms" element={<Information />} />

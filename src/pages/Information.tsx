@@ -19,6 +19,10 @@ export default function Information({privacy=false}:{privacy?:boolean}) {
       <h2>Your choices</h2>
       <p>Use <Link to="/profile">Profile</Link> to choose donation visibility and optional email updates, download a copy of your data or close your account. Your email provider receives your verified address and the message when an update is sent. Inbox refresh signals expire after about a day.</p>
       <p>Signing in restores a deactivated account. Deletion removes your profile, uploaded verification files and support tickets. Published campaign records and updates, anonymized contributions, audit records and existing backup copies may remain.</p>
+      <h2>Writing assistance</h2>
+      <p>On-device suggestions run in your browser. If cloud assistance is enabled, you can choose to send your story text to OpenAI for one request. Remove personal details first. Check the result before applying it.</p>
+      <h2>Messages and notifications</h2>
+      <p>Campaign questions and follow-ups are visible to the two participants. Blocking stops new private messages from that account. Reporting an approved public message shares the text with support. You can turn off optional weekly email summaries and session-based device alerts in your profile.</p>
       <h2>Campaign updates</h2>
       <p>Following a campaign saves it to your account. Questions and replies are private between you and the creator. Approved updates, photos and spending totals are public. Evidence for an update is available to the owner for review and removed from the active record after a decision.</p>
       <h2>On this device</h2>

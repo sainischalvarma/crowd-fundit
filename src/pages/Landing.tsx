@@ -47,7 +47,7 @@ export default function Landing() {
           <div className={'fund-grid '+(featured.length===1?'solo':'')}>{featured.map(row=><CampaignCard row={row} saved={saved} key={row.id}/>)}</div>
         </>}
     </section>
-    <section id="how" className="how"><div className="wrap"><div className="eyebrow">Getting started</div><h2>{t('How it works')}</h2>
+    <section id="how" className="how"><div className="wrap"><div className="eyebrow">Getting started</div><div className="section-title"><h2>{t('How it works')}</h2><Link to="/start">{t('Getting started')} <ArrowRight size={18}/></Link></div>
       <div className="steps">{[
         {Icon:Search,title:'Find a cause',text:'Browse by category, check the deadline and save campaigns on this device.'},
         {Icon:FileText,title:'Share your idea',text:'Create a fundraiser with a clear goal. A reviewer checks it before it goes public.'},

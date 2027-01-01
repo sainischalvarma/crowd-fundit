@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {Link} from 'react-router-dom';
 import {Bell, Camera, Download, Fingerprint, Globe2, ShieldCheck, UserRound} from 'lucide-react';
 import {useQueryClient} from '@tanstack/react-query';
+import Delivery from '../components/Delivery';
 import {Invite} from '../components/Studio';
 import {useAuth} from '../contexts/AuthContext';
 import IdentityPanel,{GoogleButton} from '../components/IdentityPanel';
@@ -10,7 +11,7 @@ import {call,useRecords} from '../services/operations';
 import './profile.css';
 
 const inputs=['city','region','country','website','instagram','linkedin'] as const;
-type Toggle='live'|'anonymous'|'publicPage'|'showLocation'|'giving'|'reviews'|'support';
+type Toggle='weekly'|'live'|'anonymous'|'publicPage'|'showLocation'|'giving'|'reviews'|'support';
 type Preferences=Record<Toggle,boolean>&Partial<Record<typeof inputs[number],string>>&{language:string};
 type Account={name:string;avatar:string;bio?:string;google:boolean;email?:string;phone?:string;
   emailVerifiedAt?:string;phoneVerifiedAt?:string;preferences:Preferences;passwordRequired:boolean;emailAvailable:boolean;practice:boolean};
@@ -110,6 +111,8 @@ function Settings({account:a}:{account:Account}){
       </section>
     </div><div>
       <section><h2><Bell/>Notifications</h2>
+        <Delivery/>
+        {!owner&&toggle('weekly','Weekly email summary in English',!emailReady&&!prefs.weekly)}
         {toggle('live','Live inbox updates')}
         <p>Your inbox also checks for updates every 30 seconds.</p>
         <label>Update email language<select value={prefs.language} disabled={busy} onChange={e=>{const change={language:e.target.value};setPending(change);save(change);}}>

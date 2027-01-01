@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const campaignSchema = new mongoose.Schema({
   video:String,reportedSpend:{type:Number,default:0},lastPostAt:Date,
   featured:{type:Boolean,default:false},
+  photoKeys:{type:[String],default:undefined,select:false,index:true},
   titleKey: {type:String,select:false,index:true},
   storyKey: {type:String,select:false,index:true},
   title: { type: String, required: true },

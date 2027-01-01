@@ -27,8 +27,13 @@ const followSchema=new mongoose.Schema({user:id,campaign:id,since:{type:Date,def
 followSchema.index({user:1,campaign:1},{unique:true});
 const Follow=mongoose.model('CampaignFollow',followSchema);
 const Question=mongoose.model('CampaignQuestion',new mongoose.Schema({
-  campaign:{type:id,index:true},creator:id,user:id,body:String,answer:String
+  campaign:{type:id,index:true},creator:id,user:id,body:String,answer:String,
+  thread:[{sender:String,text:String,at:{type:Date,default:Date.now}}]
 },{timestamps:true}));
+const blockSchema=new mongoose.Schema({owner:id,other:id});
+blockSchema.index({owner:1,other:1},{unique:true});
+const Block=mongoose.model('MessageBlock',blockSchema);
+const blocked=(a,b)=>Block.exists({$or:[{owner:a,other:b},{owner:b,other:a}]});
 const publicStatus=['active','completed','expired'];
 const publicFields='kind body amount date reviewedAt hasPhoto campaign';
 const safe=fn=>(req,res,next)=>fn(req,res).catch(e=>e.code===11000?res.sendStatus(409):next(e));
@@ -91,9 +96,17 @@ function journal(demo,practiceKey){
     const owner=c.creator===req.user.id;
     const [following,questions,history]=await Promise.all([
       Follow.exists({campaign:c.id,user:req.user.id}),
-      Question.find({campaign:c.id,...(!owner&&{user:req.user.id})}).select('body answer createdAt').sort({createdAt:-1}).lean(),
+      Question.find({campaign:c.id,...(!owner&&{user:req.user.id})}).select('body answer thread createdAt user creator').sort({createdAt:-1}).lean(),
       owner?Post.find({campaign:c.id}).select('kind status body previous createdAt note date amount').sort({createdAt:-1}).lean():[]
     ]);
+    const blocks=await Block.find({$or:[{owner:req.user._id},{other:req.user._id}]}).lean();
+    const mine=new Set(blocks.filter(b=>String(b.owner)===req.user.id).map(b=>String(b.other)));
+    const theirs=new Set(blocks.filter(b=>String(b.other)===req.user.id).map(b=>String(b.owner)));
+    for(const q of questions){
+      const peer=String(owner?q.user:q.creator);
+      q.blocked=mine.has(peer);q.closed=theirs.has(peer);
+      delete q.user;delete q.creator;
+    }
     res.json({following:!!following,questions,history,...(owner&&{revisions:c.revisions})});
   }));
   router.post('/follow/:id',authorize('donor','creator'),policy,limit('follow',150,90),safe(async(req,res)=>{
@@ -107,6 +120,7 @@ function journal(demo,practiceKey){
   router.post('/ask/:id',authorize('donor','creator'),policy,limit('question',50,12),safe(async(req,res)=>{
     const c=await accessible(req.params.id);
     if(!c||c.creator===req.user.id||!text(req.body?.body,600))return res.sendStatus(400);
+    if(await blocked(req.user.id,c.creator))return res.sendStatus(403);
     await Question.create({campaign:c.id,user:req.user.id,creator:c.creator,body:req.body.body.trim()});
     await notify(req,c.creator);
     res.status(201).json({submitted:true});
@@ -116,9 +130,30 @@ function journal(demo,practiceKey){
     const filter={_id:req.params.id,creator:req.user.id,answer:{$exists:false}};
     const question=await Question.findOne(filter);
     if(!question||!await accessible(question.campaign))return res.sendStatus(404);
+    if(await blocked(req.user.id,question.user))return res.sendStatus(403);
     if(!(await Question.updateOne(filter,{$set:{answer:req.body.body.trim()}})).modifiedCount)return res.sendStatus(409);
     await notify(req,question.user);
     res.sendStatus(204);
+  }));
+  router.post('/thread/:id',authorize('creator','donor'),policy,limit('thread',140,55),safe(async(req,res)=>{
+    const filter={_id:req.params.id,$or:[{creator:req.user.id},{user:req.user.id}]};
+    const q=await Question.findOne(filter);
+    if(!q||!await accessible(q.campaign))return res.sendStatus(404);
+    const creator=String(q.creator)===req.user.id;
+    const peer=creator?q.user:q.creator;
+    if(typeof req.body?.block==='boolean'){
+      const link={owner:req.user._id,other:peer};
+      if(req.body.block)await Block.updateOne(link,{$setOnInsert:link},{upsert:true});
+      else await Block.deleteOne(link);
+      return res.status(204).end();
+    }
+    if(!q.answer||!text(req.body?.body,1200))return res.sendStatus(400);
+    if(await blocked(req.user.id,peer))return res.sendStatus(403);
+    const message={sender:creator?'creator':'supporter',text:req.body.body.trim()};
+    const saved=await Question.updateOne({...filter,'thread.99':{$exists:false}},{$push:{thread:message}});
+    if(!saved.modifiedCount)return res.sendStatus(409);
+    await notify(req,peer);
+    res.status(204).end();
   }));
   router.post('/submit/:id',authorize('creator'),policy,limit('journal',50,18),
     (req,res,next)=>reader(req,res,err=>err?res.sendStatus(err.code==='LIMIT_FILE_SIZE'?413:400):next()),

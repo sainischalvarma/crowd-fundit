@@ -63,6 +63,7 @@ async function notify(req,user,topic){
     }
     await event.save();
     const {demo,providers}=req.app.locals;
+    if(!demo)await require('./delivery').push(user).catch(()=>console.warn('Push delivery unavailable'));
     if(!topic||demo||!providers.updates)return;
     const recipient=await User.findOne({_id:user,inactive:{$ne:true},suspended:{$ne:true},
       emailVerifiedAt:{$ne:null},['profile.'+topic]:true}).select('email +profile').lean();

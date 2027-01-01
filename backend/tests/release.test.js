@@ -31,10 +31,23 @@ test('public discovery, referrals, concurrent reads and encrypted restore drill'
     status:i===0?'pending':'active',endDate:new Date(Date.now()+86400000)
   })));
   const bytes=await require('sharp')({create:{width:24,height:24,channels:3,background:'green'}}).jpeg().toBuffer();
+  const {thumbnail}=require('../src/thumbnails');
+  const cached=new Map(),stored=new Map();
+  const services={cache:{get:async k=>cached.get(k),set:async(k,v)=>cached.set(k,v)},
+    store:{get:async k=>stored.get(k),put:async(k,v)=>stored.set(k,v)}};
+  const expected=await thumbnail(bytes,services);
+  assert.equal(cached.size,1);assert.equal(stored.size,1);
+  assert.deepEqual(await thumbnail(bytes,services),expected);
+  cached.clear();assert.deepEqual(await thumbnail(bytes,services),expected);
+  assert.deepEqual(await thumbnail(bytes,{}),expected);
   await Campaign.updateOne({_id:rows[1]._id},{$set:{images:['data:image/jpeg;base64,'+bytes.toString('base64')],storyKey:'private-tag'}});
+  await Campaign.updateMany({_id:{$in:[rows[1]._id,rows[2]._id]}},{$set:{photoKeys:['sample-match']}});
+  const review=await require('../src/campaignChecks').screen({campaign:rows[1]._id});
+  assert.ok(review.signals.some(s=>s.reason==='Same campaign photo or image URL'));
   const directory=await (await get('campaigns')).json();
   const item=directory.find(c=>c._id===rows[1].id);
   assert.equal(item.storyKey,undefined);
+  assert.equal(item.photoKeys,undefined);
   assert.equal(item.images[0],'/api/campaigns/'+item._id+'/photo/0');
   const thumb=await get('campaigns/'+item._id+'/photo/0?size=card');
   assert.match(thumb.headers.get('content-type'),/image\/webp/);

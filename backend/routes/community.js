@@ -7,7 +7,7 @@ const {policy,audit,Ticket}=require('../src/operations');
 const {limit}=require('../src/security');
 const id=mongoose.Schema.Types.ObjectId;
 const schema=new mongoose.Schema({
-  user:id,campaign:id,kind:String,body:String,status:String
+  user:id,campaign:id,kind:String,body:String,status:String,reported:Boolean
 },{timestamps:true});
 schema.index({campaign:1,status:1,createdAt:-1});
 schema.index({user:1,campaign:1,kind:1},{unique:true,partialFilterExpression:{kind:'cheer'}});
@@ -44,14 +44,25 @@ router.post('/wall/:id',authorize('creator','donor'),policy,limit('community',80
   }else return res.sendStatus(400);
   res.status(204).end();
 }));
+router.post('/report/:id',authorize('creator','donor'),limit('wall-report',60,10),safe(async(req,res)=>{
+  const entry=await Entry.findOne({_id:req.params.id,status:'approved'});
+  if(!entry||!await visible(entry.campaign))return res.sendStatus(404);
+  const subject='Community message '+entry.id;
+  const filter={requester:req.user._id,campaign:entry.campaign,subject};
+  if(await Ticket.exists({...filter,status:{$ne:'Resolved'}}))return res.sendStatus(409);
+  await Ticket.create({...filter,messages:[{owner:false,text:'Please review this public message: '+entry.body}]});
+  await Entry.updateOne({_id:entry.id,status:'approved'},{$set:{reported:true}});
+  await require('../src/updates').notify(req,'owner');
+  res.status(204).end();
+}));
 router.get('/queue',admin,safe(async(req,res)=>{
-  res.json(await Entry.find({status:'pending'},'campaign body createdAt').populate({path:'campaign',model:Campaign,select:'title'}).sort({createdAt:1}).limit(50));
+  res.json(await Entry.find({$or:[{status:'pending'},{status:'approved',reported:true}]},'campaign body createdAt reported').populate({path:'campaign',model:Campaign,select:'title'}).sort({createdAt:1}).limit(50));
 }));
 router.post('/moderate/:id',admin,safe(async(req,res)=>{
   const status=req.body?.status;
   if(!['approved','rejected'].includes(status))return res.sendStatus(400);
   const changed=await mongoose.connection.transaction(async session=>{
-    const entry=await Entry.findOneAndUpdate({_id:req.params.id,status:'pending'},{status},{session});
+    const entry=await Entry.findOneAndUpdate({_id:req.params.id,$or:[{status:'pending'},{status:'approved',reported:true}]},{status,reported:false},{session});
     if(!entry)return false;
     await audit(req,'Community',entry.id,status,'',session);
     return true;

@@ -6,7 +6,7 @@ const schema = new mongoose.Schema({
   expiresAt: {type:Date,expires:0,required:true},
   location: {type:String,required:true},
   details: {type:Buffer,select:false,required:true},
-  checks: {type:{place:String,postal:String},select:false},
+  checks: {type:{place:String,postal:String,quality:[String]},select:false},
   fingerprints: {type:[String],select:false,index:true},
   files: [{type:{type:String,required:true},contents:{type:Buffer,select:false,required:true}}]
 },{collection:'campaignevidence',timestamps:true});

@@ -22,8 +22,9 @@ export function CampaignCard({row,saved}:{row:Campaign;saved:ReturnType<typeof u
       <div className="byline"><span>{row.creatorName}{row.creatorVerified && <BadgeCheck size={17} className="text-primary" aria-label="Creator documents reviewed"/>}</span>{!row.sample && <span><Clock3 size={14}/> {days?days+'d left':'Ended'}</span>}</div>
       <h3><Link to={'/campaign/'+row.id}>{row.title}<ArrowUpRight size={21}/></Link></h3>
       <p>{row.shortDescription}</p>
+      <div className="card-meter"><strong>{percent}% funded</strong><span>{row.backersCount.toLocaleString()} backers</span></div>
       <progress value={percent} max="100" aria-label="Funding progress"/>
-      <div className="byline"><span><strong>₹{row.currentAmount.toLocaleString('en-IN')}</strong> of ₹{row.goalAmount.toLocaleString('en-IN')}</span><b>{percent}%</b></div>
+      <div className="byline"><span><strong>₹{row.currentAmount.toLocaleString('en-IN')}</strong> of ₹{row.goalAmount.toLocaleString('en-IN')}</span><b aria-hidden="true">↗</b></div>
     </div>
   </article>;
 }

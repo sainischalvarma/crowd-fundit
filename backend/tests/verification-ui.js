@@ -41,6 +41,22 @@ test('mobile creator submits, revises and receives approval', async t => {
   assert.equal((await creator.request.post(origin + '/api/users/register', {
     data: { name: 'Sample Creator', role: 'creator', email: 'creator@example.test', password }
   })).status(), 201);
+  const visitor=await browser.newPage({viewport:{width:375,height:812}});
+  visitor.setDefaultTimeout(10000);
+  visitor.on('pageerror',err=>console.log('Public page failed',err.message.slice(0,150)));
+  for(const [route,heading] of [['about','Sai Nischal Varma'],['status','Campaign directory and API responding'],['help','Help centre'],['start','Getting started']]){
+    await visitor.goto(origin+'/'+route);
+    await visitor.getByRole('heading',{name:heading,exact:true}).first().waitFor();
+    assert.ok(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(route==='help'){
+      await visitor.getByPlaceholder('Search help articles').fill('passkey');
+      assert.equal(await visitor.locator('.hub details').count(),1);
+    }
+  }
+  await visitor.getByRole('button',{name:'Start a campaign'}).click();
+  await visitor.getByText('Next step').click();
+  await visitor.getByText(/Prepare evidence/).waitFor();
+  await visitor.close();
   await admin.goto(origin + '/admin-dashboard');
   await admin.getByLabel('Admin email').fill(email);
   await admin.getByLabel('Admin password').fill(password);
@@ -72,7 +88,23 @@ test('mobile creator submits, revises and receives approval', async t => {
     await click(creator, first ? 'Submit for review' : 'Resubmit documents');
     await visible(creator, 'Awaiting review');
     if (first) {
-      await admin.goto(origin + '/admin-dashboard');
+      const visitor=await browser.newPage({viewport:{width:375,height:812}});
+  visitor.setDefaultTimeout(10000);
+  visitor.on('pageerror',err=>console.log('Public page failed',err.message.slice(0,150)));
+  for(const [route,heading] of [['about','Sai Nischal Varma'],['status','Campaign directory and API responding'],['help','Help centre'],['start','Getting started']]){
+    await visitor.goto(origin+'/'+route);
+    await visitor.getByRole('heading',{name:heading,exact:true}).first().waitFor();
+    assert.ok(await visitor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(route==='help'){
+      await visitor.getByPlaceholder('Search help articles').fill('passkey');
+      assert.equal(await visitor.locator('.hub details').count(),1);
+    }
+  }
+  await visitor.getByRole('button',{name:'Start a campaign'}).click();
+  await visitor.getByText('Next step').click();
+  await visitor.getByText(/Prepare evidence/).waitFor();
+  await visitor.close();
+  await admin.goto(origin + '/admin-dashboard');
       await click(admin, 'Creator reviews');
     } else await click(admin, 'Refresh');
     const link = admin.getByRole('link', { name: /Document 1/ });
@@ -373,6 +405,14 @@ test('mobile creator submits, revises and receives approval', async t => {
   await creator.getByLabel('Private reply').fill('Yes, the room has step-free access.');
   await click(creator,'Reply privately');
   await visible(creator,'Reply sent.');
+  await donor.getByLabel('Follow-up message').waitFor();
+  await donor.getByLabel('Follow-up message').fill('Will there be large print books?');
+  await click(donor,'Send privately');
+  await creator.getByText('Will there be large print books?',{exact:true}).waitFor();
+  await click(creator,'Block messages');
+  await visible(creator,'Messaging paused.');
+  await click(creator,'Unblock messages');
+  await creator.getByLabel('Follow-up message').waitFor();
   await creator.getByLabel('Public update').fill('Our fictional classroom now has desks.');
   await creator.getByLabel(/Public photo/).setInputFiles({name:'update.png',mimeType:'image/png',buffer});
   await click(creator,'Send for review');

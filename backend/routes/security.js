@@ -13,7 +13,7 @@ router.get('/',safe(async(req,res)=>{
   const [account,sessions,events]=await Promise.all([
     User.findOne(current(req)).select('password +factor'),
     Session.find({user:req.user._id,version:req.user.sessionVersion,expires:{$gt:new Date()}})
-      .select('device started expires').sort({started:-1}).limit(50),
+      .select('device started expires method lastSeen').sort({started:-1}).limit(50),
     Activity.find({user:req.user._id}).select('device action alert at').sort({at:-1}).limit(30)
   ]);
   if(!account) return res.sendStatus(401);

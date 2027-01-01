@@ -1,3 +1,4 @@
+import {useLanguage} from '../hooks/useLanguage';
 import {Moderation,Risks,Insights} from '../components/Community';
 import {ReviewUpdates} from '../components/CampaignJournal';
 import {lazy} from 'react';
@@ -240,6 +241,7 @@ function Reports({view,go}:{view:View;go:(tab:Tab)=>void}) {
 }
 
 export default function AdminDashboard() {
+  const {t}=useLanguage();
   const [params,setParams]=useSearchParams();
   const requested=params.get('tab') || '';
   const active=Object.prototype.hasOwnProperty.call(tabs,requested)?requested as Tab:'overview';
@@ -253,11 +255,11 @@ export default function AdminDashboard() {
         </button>
       </div>
     </header>
-    <WorkspaceNav label="Administration" current={tabs[active][0]}>
+    <WorkspaceNav label="Administration" current={t(tabs[active][0])}>
       {(Object.keys(tabs) as Tab[]).map(id=>{
         const [label,Icon] = tabs[id];
         return <span className="op-nav-item" key={id}>{sections[id] && <span className="op-section">{sections[id]}</span>}<button className="flex items-center gap-2 text-sm" aria-current={active===id?'page':undefined}
-          onClick={()=>setActive(id)}><Icon size={18}/><span>{label}</span></button></span>;
+          onClick={()=>setActive(id)}><Icon size={18}/><span>{t(label)}</span></button></span>;
       })}
     </WorkspaceNav>
     <div className="dash-content">

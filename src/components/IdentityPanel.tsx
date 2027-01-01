@@ -1,3 +1,4 @@
+import {useLanguage} from '../hooks/useLanguage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, KeyRound, Mail, Smartphone, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -60,6 +61,7 @@ export function GoogleButton({clientId,onCredential}:{clientId:string;onCredenti
 
 interface Props { children?: ReactNode; signup?: boolean; linking?: boolean; channel?:'sms'|'email'; contact?:string; onLinked?:()=>void }
 export default function IdentityPanel({children,signup=false,linking=false,channel='sms',contact='',onLinked}:Props) {
+  const {t}=useLanguage();
   const {startVerifiedSession}=useAuth();
   const [options,setOptions]=useState<SignInOptions>();
   const [method,setMethod]=useState<Method>(linking?channel:'email');
@@ -147,7 +149,7 @@ export default function IdentityPanel({children,signup=false,linking=false,chann
       <div className="method-list" role="group" aria-label="Sign-in method">
         {methods.map(({key,label,Icon})=><button type="button" aria-pressed={method===key} key={key}
           disabled={busy || (key!=='password' && !options?.channels.includes(key))}
-          onClick={()=>{if(method!==key){setError('');setValue('');setMethod(key);}}}><Icon size={17}/>{label}</button>)}
+          onClick={()=>{if(method!==key){setError('');setValue('');setMethod(key);}}}><Icon size={17}/>{t(label)}</button>)}
       </div>
     </>}
     {error && <p role="alert" className="form-error">{error}</p>}
@@ -175,7 +177,7 @@ export default function IdentityPanel({children,signup=false,linking=false,chann
       {method==='sms'?<>
         <label>Country or region<select value={country} onChange={e=>setCountry(e.target.value as CountryCode)}>
           {countries.map(c=><option key={c.code} value={c.code}>{c.label} ({c.prefix})</option>)}</select></label>
-        <label>Phone number<input type="tel" autoComplete="tel" placeholder="Mobile number or +country code" readOnly={!!contact} value={value} onChange={e=>{
+        <label>{t('Phone number')}<input type="tel" autoComplete="tel" placeholder="Mobile number or +country code" readOnly={!!contact} value={value} onChange={e=>{
           const input=e.target.value;
           setValue(input);
           if(input.trim().startsWith('+')){
@@ -183,9 +185,9 @@ export default function IdentityPanel({children,signup=false,linking=false,chann
             if(parsed?.country)setCountry(parsed.country);
           }
         }} required maxLength={35}/></label>
-      </>:<label>Email address<input type="email" autoComplete="email" placeholder="name@example.com" required readOnly={!!contact} value={value} maxLength={254} onChange={e=>setValue(e.target.value)}/></label>}
+      </>:<label>{t('Email address')}<input type="email" autoComplete="email" placeholder="name@example.com" required readOnly={!!contact} value={value} maxLength={254} onChange={e=>setValue(e.target.value)}/></label>}
       <p className="code-help"><ShieldCheck size={16}/>{liveSms?'Real SMS via Twilio. Use your verified trial number. This uses your SMS allowance.':preview?'Practice only. Use fictional details. No message will be sent.':'One-time code · Valid for 5 minutes'}</p>
-      <button disabled={busy} className="btn-hero w-full">{busy?'Requesting…':preview?'Get practice code':method==='sms'?'Send SMS code':'Send email code'} <ArrowRight size={17}/></button>
+      <button disabled={busy} className="btn-hero w-full">{busy?'Requesting…':preview?'Get practice code':t(method==='sms'?'Send SMS code':'Send email code')} <ArrowRight size={17}/></button>
       {signup && <p>After verification, choose a donor or creator profile.</p>}
     </form>}
   </div>;

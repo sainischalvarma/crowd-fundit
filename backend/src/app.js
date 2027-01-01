@@ -8,7 +8,7 @@ const { checkDatabase } = require('./database');
 const campaignRoutes = require('../routes/campaigns');
 const userRoutes = require('../routes/users');
 
-function createApp({ demo = false, practiceKeys, readiness = checkDatabase, providers, owner = require('./owner').readOwner } = {}) {
+function createApp({ demo = false, practiceKeys, assistantFixture, readiness = checkDatabase, providers, owner = require('./owner').readOwner } = {}) {
   const production = process.env.NODE_ENV === 'production';
   if (production && demo) throw new Error('Demo mode is unavailable in production');
   const origins = (process.env.FRONTEND_ORIGIN || (production ? '' :
@@ -74,6 +74,8 @@ function createApp({ demo = false, practiceKeys, readiness = checkDatabase, prov
   app.use('/api/verification',express.json({limit:'4kb'}),verificationRouter(demo,practiceKeys?.verification));
   app.use('/api/identity', express.json({limit:'16kb'}), identityRouter(demo, app.locals.providers));
   app.use('/api',require('../routes/growth').router);
+  app.use('/api/delivery',express.json({limit:'5kb'}),require('./delivery').router);
+  app.use('/api/assistant',express.json({limit:'28kb'}),require('../routes/assistant')(demo,assistantFixture));
   app.use('/api/passkeys',express.json({limit:'32kb'}),require('../routes/passkeys').router);
   app.use('/api/security', express.json({limit:'8kb'}), require('../routes/security'));
   app.use('/api/users', express.json({ limit: '16kb' }), userRoutes);

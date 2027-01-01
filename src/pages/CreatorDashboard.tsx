@@ -1,3 +1,4 @@
+import {useLanguage} from '../hooks/useLanguage';
 import {Insights} from '../components/Community';
 import WorkspaceNav from '../components/WorkspaceNav';
 import Notifications from '../components/Notifications';
@@ -233,6 +234,7 @@ function Fundraising({tab,id}:{tab:Tab;id:string}) {
 }
 
 export default function CreatorDashboard() {
+  const {t}=useLanguage();
   const {user} = useAuth();
   const [params] = useSearchParams();
   const key = params.get('tab') || '';
@@ -242,16 +244,16 @@ export default function CreatorDashboard() {
   return <div className="dashboard creator-space"><div>
     <header className="dash-head">
       <div className="eyebrow">Creator workspace</div>
-      <div className="creator-line"><h1>{giving?'My donations':tab==='overview'?'Fundraising overview':tabs[tab][0]}</h1>
+      <div className="creator-line"><h1>{t(giving?'My donations':tab==='overview'?'Fundraising overview':tabs[tab][0])}</h1>
         <Link className="btn-hero" to={giving?'/explore':'/create-campaign'}>{giving?<Heart size={17}/>:<Plus size={17}/>}{giving?'Explore campaigns':'Create campaign'}</Link>
       </div>
       <div className="creator-switch"><Link aria-current={!giving?'page':undefined} to={link('overview')}>Fundraising</Link>
         <Link aria-current={giving?'page':undefined} to={link('giving')}>My donations</Link></div>
     </header>
-    <WorkspaceNav label="Creator workspace" current={giving?'My donations':tabs[tab][0]}>
+    <WorkspaceNav label="Creator workspace" current={t(giving?'My donations':tabs[tab][0])}>
       {(Object.keys(tabs) as Tab[]).map(k=>{
         const [label,Icon] = tabs[k];
-        return <Link key={k} to={link(k)} aria-current={!giving && tab===k?'page':undefined}><Icon size={18}/>{label}</Link>;
+        return <Link key={k} to={link(k)} aria-current={!giving && tab===k?'page':undefined}><Icon size={18}/>{t(label)}</Link>;
       })}
     </WorkspaceNav>
     <div className="dash-content creator-content">{!giving && tab==='notifications'?<Notifications/>:giving?<Giving id={user.id}/>:<Fundraising tab={tab} id={user.id}/>}</div>

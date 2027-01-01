@@ -62,6 +62,8 @@ export default function VerificationPanel({admin=false}:{admin?:boolean}) {
           {row.status==='approved' && <p>Published campaigns matching your reviewed name, {row.name}, can show the creator badge.</p>}
         </div>
       </div>}
+      {!!row?.history?.length&&<details className="studio"><summary>Verification history</summary>
+        {row.history.map((item,i)=><p key={i}>{formatDate(item.at)} · {item.status}</p>)}</details>}
       {(!row || row.status==='rejected') && <UploadForm previous={row} done={saved=>setRows([saved])}/>}
     </>}
   </section>;
@@ -139,7 +141,7 @@ function ReviewCard({row,done}:{row:Submission;done:(decision:string)=>void}) {
     {row.duplicate && <p className="form-error">A file appears more than once in pending documents. Check the original before deciding.</p>}
     <p>{labels[row.kind]} · Submitted {formatDate(row.submittedAt)}</p>
     {row.documents.map((doc,i)=><a className="file-row" key={i} href={documentUrl(row.revision,i)} download>
-      <Download size={17}/> Document {i+1} · {doc.type.toUpperCase()} · {size(doc.size)}
+      <Download size={17}/> Document {i+1} · {doc.type.toUpperCase()} · {size(doc.size)} {doc.warning&&<small>{doc.warning}</small>}
     </a>)}
     <label>Feedback for the creator (required for changes)
       <textarea value={note} maxLength={500} onChange={e=>setNote(e.target.value)}

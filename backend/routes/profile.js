@@ -13,7 +13,7 @@ const router=express.Router();
 const safe=fn=>(req,res,next)=>fn(req,res).catch(next);
 const fields='name email phone role bio createdAt +avatar +profile +googleId +emailVerifiedAt +phoneVerifiedAt';
 const defaults={language:'en-IN',anonymous:true,live:true,publicPage:false,showLocation:false,
-  reviews:false,giving:false,support:false};
+  weekly:false,reviews:false,giving:false,support:false};
 const publicFilter={role:'creator',suspended:{$ne:true},inactive:{$ne:true},'profile.publicPage':true};
 const photo=user=>user.avatar?.startsWith('data:image/jpeg;base64,')?user.avatar:'';
 function own(row){
@@ -104,7 +104,7 @@ router.get('/export',limit('export',30,5),safe(async(req,res)=>{
     Ticket.find({requester:id}).select('subject campaign status messages createdAt').lean(),
     Activity.find({user:id}).select('at device action').lean(),
     Follow.find({user:id}).select('campaign since').lean(),
-    Question.find({$or:[{user:id},{creator:id}]}).select('campaign body answer createdAt updatedAt').lean(),
+    Question.find({$or:[{user:id},{creator:id}]}).select('campaign body answer thread createdAt updatedAt').lean(),
     Post.find({creator:id}).select('campaign kind status body previous amount date note createdAt reviewedAt').lean(),
     require('./community').Entry.find({user:id}).select('campaign kind status body createdAt').lean()
   ]);
@@ -125,6 +125,7 @@ router.post('/close',limit('close',12,5),safe(async(req,res)=>{
       if(!(await User.updateOne(filter,{$set:{inactive:true},$inc:{sessionVersion:1}},{session})).modifiedCount)return false;
     }else{
       if(!(await User.deleteOne(filter,{session})).deletedCount)return false;
+      await require('../src/delivery').Device.deleteMany({user:req.user.id},{session});
       await require('./growth').Invite.deleteOne({user:req.user.id},{session});
       await require('./passkeys').Key.deleteMany({user:req.user.id},{session});
       await Verification.deleteOne({creator:id},{session});
@@ -133,6 +134,7 @@ router.post('/close',limit('close',12,5),safe(async(req,res)=>{
       const {Post,Question,Follow}=require('./journal');
       await require('./community').Entry.deleteMany({user:id},{session});
       await Follow.deleteMany({user:id},{session});
+      await mongoose.model('MessageBlock').deleteMany({$or:[{owner:id},{other:id}]},{session});
       await Question.deleteMany({$or:[{user:id},{creator:id}]},{session});
       await Post.deleteMany({creator:id,status:{$ne:'approved'}},{session});
       await Activity.deleteMany({user:id},{session});

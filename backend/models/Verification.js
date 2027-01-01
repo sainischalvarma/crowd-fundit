@@ -11,7 +11,7 @@ const schema = new mongoose.Schema({
   fingerprints:{type:[String],select:false},
   documents: [{
     type: {type:String, required:true},
-    size: Number,
+    size: Number, warning:String,
     contents: {type:Buffer, select:false}
   }],
   decisions: [{ reviewer:mongoose.Schema.Types.ObjectId, status:String, note:String, at:Date, revision:String }]

@@ -9,7 +9,7 @@ import PasswordFields,{field} from '../components/PasswordFields';
 
 type Settings={
   password:boolean;factor:boolean;remaining?:number;
-  sessions:{_id:string;device?:string;started?:string;expires:string;current:boolean}[];
+  sessions:{_id:string;device?:string;method?:string;lastSeen?:string;started?:string;expires:string;current:boolean}[];
   events:{_id:string;device:string;at:string;action:string;alert:boolean}[];
 };
 type Setup={ticket:string;secret:string;uri:string;codes:string[]};
@@ -106,7 +106,8 @@ export default function Security(){
             <strong>{item.device || 'Earlier session'}</strong>
             {item.current?<span className="text-primary text-sm"> · This session</span>:
             <button disabled={busy} className="block text-destructive font-semibold" onClick={()=>void run('revoke',{id:item._id})}>Sign out device</button>}
-            <p className={note}>{item.started?'Started '+date(item.started):'Expires '+date(item.expires)}</p>
+            <p className={note}>{item.method||'Sign-in'} · Expires {date(item.expires)}</p>
+            {item.lastSeen&&<p className={note}>Last active around {date(item.lastSeen)}</p>}
           </div>)}
           {!edit && warning}
           {confirm?<div className="space-y-3">

@@ -14,3 +14,13 @@ self.addEventListener('fetch',event=>{
     url.pathname.startsWith('/api'))return;
   event.respondWith(fetch(request).catch(()=>caches.open(version).then(cache=>cache.match('/offline.html'))));
 });
+
+self.addEventListener('push',event=>{
+  event.waitUntil(self.registration.showNotification('CrowdFundIt',{
+    body:'Open your inbox to see what changed.',icon:'/icon-192.png',tag:'crowdfundit-update'
+  }));
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow('/inbox'));
+});

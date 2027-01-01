@@ -22,7 +22,7 @@ const userSchema = new mongoose.Schema({
   profile:{select:false,type:new mongoose.Schema({
     city:String,region:String,country:String,website:String,instagram:String,linkedin:String,
     language:String,publicPage:Boolean,showLocation:Boolean,anonymous:Boolean,
-    reviews:Boolean,giving:Boolean,support:Boolean,live:Boolean
+    weekly:Boolean,reviews:Boolean,giving:Boolean,support:Boolean,live:Boolean
   },{_id:false})},
   bio: { type: String },
   totalDonated: { type: Number, default: 0 },

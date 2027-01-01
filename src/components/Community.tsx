@@ -3,7 +3,7 @@ import {Heart, Download} from 'lucide-react';
 import {useAuth} from '../contexts/AuthContext';
 import {useRecords,call} from '../services/operations';
 
-type Message={_id:string;body:string;createdAt:string};
+type Message={reported?:boolean;_id:string;body:string;createdAt:string};
 type Risk={id:string;title:string;score:number;state:string;reasons:string[];note:string;signals:string};
 function useAction(refresh:()=>Promise<unknown>){
   const [status,set]=useState('');
@@ -30,7 +30,9 @@ export function Community({id}:{id:string}){
         <button disabled={busy} onClick={()=>save('wall/'+id,{kind:'remove'},'Cheer removed')}>Remove cheer</button>
       </>}
     </div>
-    {data.posts.map(m=><blockquote key={m._id}><span>{m.body}</span><small className="block">{new Date(m.createdAt).toLocaleDateString()}</small></blockquote>)}
+    {data.posts.map(m=><blockquote key={m._id}><span>{m.body}</span><small className="block">{new Date(m.createdAt).toLocaleDateString()}</small>
+      {user&&user.role!=='admin'&&<button disabled={busy} onClick={()=>{if(confirm('Send this public message to support for review?'))void save('report/'+m._id,{},'Reported to support.');}}>Report message</button>}
+    </blockquote>)}
     {user&&user.role!=='admin'&&<form onSubmit={async e=>{
       e.preventDefault();
       if(await save('wall/'+id,{kind:'message',body},'Sent for moderation.'))setBody('');
@@ -50,9 +52,9 @@ export function Moderation(){
   const {busy,save,notice}=useAction(refetch);
   return <section className="pulse-panel"><h2>Community review</h2>
     {isError?<button onClick={()=>void refetch()}>Retry queue</button>:!data?'Loading…':!data.length?'No messages awaiting review.':
-    data.map(m=><article key={m._id}><strong>{m.campaign?.title}</strong><p>{m.body}</p>
+    data.map(m=><article key={m._id}><strong>{m.reported?'Reported · ':''}{m.campaign?.title}</strong><p>{m.body}</p>
       <div className="action-line">{['approved','rejected'].map(status=><button key={status} disabled={busy}
-        onClick={()=>save('moderate/'+m._id,{status},'Message '+status)}>{status==='approved'?'Publish message':'Reject message'}</button>)}</div>
+        onClick={()=>save('moderate/'+m._id,{status},'Message '+status)}>{m.reported?(status==='approved'?'Keep visible':'Remove message'):(status==='approved'?'Publish message':'Reject message')}</button>)}</div>
     </article>)}
     {notice}
   </section>;

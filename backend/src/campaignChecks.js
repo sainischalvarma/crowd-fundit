@@ -42,10 +42,16 @@ function evidenceKey(key,bytes){
 }
 
 async function screen(row,session=null){
-  const campaign=await Campaign.findById(row.campaign).select('title description creator goal').session(session).lean();
+  const campaign=await Campaign.findById(row.campaign).select('title description creator goal +photoKeys').session(session).lean();
   if(!campaign) throw new Error('Campaign unavailable');
   const keys=textKeys(campaign);
   const signals=[];
+  if(campaign.photoKeys?.length){
+    const reused=await Campaign.find({_id:{$ne:row.campaign},status:{$in:['active','pending','paused','completed','expired']},
+      photoKeys:{$in:campaign.photoKeys}}).select('creator title').sort({_id:1}).limit(10).session(session).lean();
+    for(const match of reused)signals.push({reason:'Same campaign photo or image URL',reference:String(match._id),
+      title:match.title,relation:match.creator===campaign.creator?'Same creator':'Different creator'});
+  }
   const similar=await Campaign.find({_id:{$ne:row.campaign},status:{$in:['pending','active','paused','completed','expired']},
     $or:[{titleKey:keys.titleKey},{storyKey:keys.storyKey}]})
     .select('title creator goal +titleKey +storyKey').sort({_id:1}).limit(10).session(session).lean();
@@ -66,6 +72,7 @@ async function screen(row,session=null){
       reference:String(item.campaign),relation:String(item.creator)===campaign.creator?'Same creator':'Different creator'});
   }
   const location=row.checks || {place:'Not checked',postal:'Not checked'};
+  for(const reason of location.quality||[])signals.push({reason});
   const attention=signals.length>0 || location.place!=='City and region match' || location.postal!=='Format matches';
   const snapshot=digest(JSON.stringify([row.revision,keys,location.place,location.postal,signals]));
   return {location,signals,attention,snapshot};

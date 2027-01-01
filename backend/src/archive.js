@@ -3,7 +3,7 @@ const {MongoClient,BSON}=require('mongoose').mongo;
 const {createCipheriv,createDecipheriv,randomBytes}=require('node:crypto');
 const fs=require('node:fs/promises');
 const {gzipSync,gunzipSync}=require('node:zlib');
-const exclude=new Set(['sessions','challenges','passkeyattempts','authcounters','inboxsignals','serviceincidents']);
+const exclude=new Set(['sessions','challenges','passkeyattempts','authcounters','inboxsignals','serviceincidents','pushdevices']);
 function secret(hex){
   if(!/^[0-9a-f]{64}$/i.test(hex||''))throw Error('An independent archive key is required');
   return Buffer.from(hex,'hex');

@@ -1,5 +1,46 @@
 import {useSyncExternalStore} from 'react';
 const labels=new Map(`Explore|అన్వేషించండి|खोजें
+About CrowdFundIt|మా గురించి|हमारे बारे में
+Getting started|ప్రారంభించండి|शुरुआत करें
+Service status|సేవల స్థితి|सेवा की स्थिति
+Welcome back|తిరిగి స్వాగతం|फिर से स्वागत है
+Create your account|మీ ఖాతా తెరవండి|अपना खाता बनाएँ
+Back to home|ముఖపుటకు|होम पर वापस जाएँ
+Sign in|లాగిన్|साइन इन
+Create an account|ఖాతా తెరవండి|खाता बनाएँ
+Support a cause or start your own fundraiser.|మద్దతు ఇవ్వండి లేదా నిధుల సేకరణ ప్రారంభించండి.|सहयोग करें या अपना अभियान शुरू करें।
+Sign in to manage your donations and fundraisers.|మీ విరాళాలు మరియు ప్రచారాల కోసం లాగిన్ అవ్వండి.|अपने दान और अभियानों के लिए साइन इन करें।
+Email OTP|ఈమెయిల్ ఓటీపీ|ईमेल ओटीपी
+Phone OTP|ఫోన్ ఓటీపీ|फ़ोन ओटीपी
+Phone number|ఫోన్ నంబర్|फ़ोन नंबर
+Email address|ఈమెయిల్ చిరునామా|ईमेल पता
+Password|పాస్‌వర్డ్|पासवर्ड
+Send email code|ఈమెయిల్ కోడ్ పంపండి|ईमेल कोड भेजें
+Send SMS code|ఎస్ఎంఎస్ కోడ్ పంపండి|एसएमएस कोड भेजें
+Overview|అవలోకనం|सारांश
+My campaigns|నా ప్రచారాలు|मेरे अभियान
+My donations|నా విరాళాలు|मेरे दान
+Verification|ధృవీకరణ|सत्यापन
+Donors|దాతలు|दानदाता
+Finances|ఆర్థిక వివరాలు|वित्त
+Fundraising overview|నిధుల సేకరణ|अभियानों का सारांश
+Notifications|నోటిఫికేషన్లు|सूचनाएँ
+Settings|సెట్టింగులు|सेटिंग्स
+My impact|నా ప్రభావం|मेरा प्रभाव
+Campaign updates|ప్రచార వార్తలు|अभियान के अपडेट
+Achievements|విజయాలు|उपलब्धियाँ
+Accounts|ఖాతాలు|खाते
+Campaigns|ప్రచారాలు|अभियान
+Review queue|సమీక్ష కోసం|समीक्षा सूची
+Creator reviews|నిర్వాహకుల సమీక్ష|आयोजक समीक्षा
+Transactions|లావాదేవీలు|लेनदेन
+Risk alerts|ప్రమాద హెచ్చరికలు|जोखिम अलर्ट
+Reported campaigns|ఫిర్యాదులు|रिपोर्ट किए गए अभियान
+Support inbox|సహాయ సందేశాలు|सहायता इनबॉक्स
+Security centre|భద్రతా కేంద్రం|सुरक्षा केंद्र
+Admin activity|నిర్వాహక కార్యకలాపాలు|व्यवस्थापक गतिविधि
+Platform settings|వేదిక సెట్టింగులు|प्लैटफ़ॉर्म सेटिंग्स
+System health|వ్యవస్థ స్థితి|सिस्टम की स्थिति
 Dashboard|డ్యాష్‌బోర్డ్|डैशबोर्ड
 Log in|లాగిన్|लॉग इन
 Sign up|నమోదు|पंजीकरण

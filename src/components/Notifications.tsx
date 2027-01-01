@@ -1,3 +1,4 @@
+import {Week} from './Delivery';
 import {useRecords} from '../services/operations';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -34,7 +35,10 @@ export function NotificationBell(){
   useEffect(()=>{
     if(!live||!id||typeof EventSource==='undefined')return;
     const source=new EventSource(base+'/stream',{withCredentials:true});
-    const refresh=()=>void client.invalidateQueries({queryKey:['notifications',id]});
+    const refresh=()=>{
+      void client.invalidateQueries({queryKey:['notifications',id]});
+      void client.invalidateQueries({predicate:q=>q.queryKey[1]===id&&String(q.queryKey[2]).startsWith('/journal/mine/')});
+    };
     let connected=false;
     source.onopen=()=>{
       if(connected)refresh();
@@ -76,6 +80,7 @@ export default function Notifications(){
   const categories=[...new Set(rows.map(r=>r.category))];
   const visible=rows.filter(r=>(!unread || !r.read)&&(!categories.includes(category)||category===r.category));
   return <section className="inbox">
+    {user?.role!=='admin'&&<Week/>}
     <div className="inbox-tools"><h2>Messages and reminders</h2>
       <button disabled={query.isFetching} onClick={()=>{mutation.reset();void query.refetch();}}><RefreshCw size={15}/>Refresh inbox</button>
     </div>

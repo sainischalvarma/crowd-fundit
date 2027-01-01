@@ -1,3 +1,4 @@
+import {useLanguage} from '../hooks/useLanguage';
 import {useRecords} from '../services/operations';
 import WorkspaceNav from '../components/WorkspaceNav';
 import Notifications from '../components/Notifications';
@@ -128,6 +129,7 @@ function Workspace({tab,rows,id}:{tab:Tab;rows:Contribution[];id:string}){
 }
 
 export default function DonorDashboard(){
+  const {t}=useLanguage();
   const {user}=useAuth();
   const [params]=useSearchParams();
   const value=params.get('tab') || '';
@@ -139,7 +141,7 @@ export default function DonorDashboard(){
   return <div className="dashboard creator-space donor-space"><div>
     <header className="dash-head">
       <div className="eyebrow">Donor workspace</div>
-      <div className="creator-line"><h1>{tab==='overview'?'Welcome, '+user.name:tabs[tab][0]}</h1>
+      <div className="creator-line"><h1>{tab==='overview'?'Welcome, '+user.name:t(tabs[tab][0])}</h1>
         <Link className="btn-hero" to="/explore"><Compass size={18}/>Explore campaigns</Link>
       </div>
       <div className="creator-line">
@@ -147,10 +149,10 @@ export default function DonorDashboard(){
         {!['notifications','settings'].includes(tab) && <button className="text-primary font-semibold" disabled={isFetching || loading} onClick={()=>{void refetch();void refreshCampaigns();}}>{isFetching || loading?'Refreshing…':'Refresh'}</button>}
       </div>
     </header>
-    <WorkspaceNav label="Donor workspace" current={tabs[tab][0]}>
+    <WorkspaceNav label="Donor workspace" current={t(tabs[tab][0])}>
       {(Object.keys(tabs) as Tab[]).map(k=>{
         const [label,Icon]=tabs[k];
-        return <Link key={k} to={link(k)} aria-current={tab===k?'page':undefined}><Icon size={18}/>{label}</Link>;
+        return <Link key={k} to={link(k)} aria-current={tab===k?'page':undefined}><Icon size={18}/>{t(label)}</Link>;
       })}
     </WorkspaceNav>
     <div className="dash-content creator-content">

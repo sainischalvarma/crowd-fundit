@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 
 const Session = mongoose.model('Session', new mongoose.Schema({
-  device:String, started:Date,
+  device:String, method:String, started:Date,lastSeen:Date,
   ownerStamp: String,
   version: { type: Number, default: 0 },
   digest: { type: String, unique: true, required: true },
@@ -20,7 +20,7 @@ async function startSession(res, user, remember, ownerHash, method='password') {
   const maxAge = (remember ? 7 * 24 : 8) * 3600000;
   const {record,deviceInfo}=require('./security');
   await record(res.req,user,'Signed in with '+method,false,true);
-  await Session.create({ started:new Date(), device:deviceInfo(res.req).device, ownerStamp: ownerHash && hash(ownerHash), version: user.sessionVersion, digest: hash(token), user: user._id, expires: new Date(Date.now() + maxAge) });
+  await Session.create({ method,started:new Date(),lastSeen:new Date(), device:deviceInfo(res.req).device, ownerStamp: ownerHash && hash(ownerHash), version: user.sessionVersion, digest: hash(token), user: user._id, expires: new Date(Date.now() + maxAge) });
   res.cookie(cookieName, token, remember ? { ...options, maxAge } : options);
   res.set('Cache-Control', 'no-store');
   return { _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role };
@@ -54,6 +54,9 @@ const authorize = (...roles) => async (req, res, next) => {
       if (!owner || user.email !== owner.email || session.ownerStamp !== hash(owner.hash)) return res.sendStatus(401);
     }
     if (roles.length && !roles.includes(user.role)) return res.sendStatus(403);
+    if(!session.lastSeen||Date.now()-session.lastSeen.getTime()>300000){
+      await Session.updateOne({_id:session._id},{$max:{lastSeen:new Date()}});
+    }
     req.sessionStarted=session.started;
     req.sessionId = session.id;
     req.user = user;

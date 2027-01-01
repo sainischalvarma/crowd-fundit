@@ -9,11 +9,12 @@ export interface Submission {
   name: string;
   kind: Kind;
   status: 'pending' | Decision;
+  history?:{at:string;status:string}[];
   submittedAt: string;
   expiresAt?: string;
   reviewedAt?: string;
   feedback?: string;
-  documents: {type: 'pdf' | 'jpg'; size: number}[];
+  documents: {type: 'pdf' | 'jpg'; size: number;warning?:string}[];
 }
 
 const base = API_BASE_URL + '/verification';

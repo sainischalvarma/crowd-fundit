@@ -17,8 +17,9 @@ function summary(row) {
   if(!row) return null;
   return {
     revision:row.revision, name:row.displayName, kind:row.kind, status:row.status,
+    history:row.decisions.map(({at,status})=>({at,status})),
     submittedAt:row.submittedAt, expiresAt:row.expiresAt,
-    documents:row.documents.map(({type,size})=>({type,size})),
+    documents:row.documents.map(({type,size,warning})=>({type,size,warning})),
     feedback:row.status==='rejected'?row.decisions.at(-1)?.note:undefined,
     reviewedAt:row.status==='pending'?undefined:row.decisions.at(-1)?.at
   };
@@ -54,9 +55,9 @@ function verificationRouter(demo,practiceKey) {
     const documents=[],fingerprints=[];
     try {
       for(const file of req.files) {
-        const {type,bytes}=await normalize(file);
+        const {type,bytes,warning}=await normalize(file);
         fingerprints.push(createHmac('sha256',key).update('creator-review-v1').update(bytes).digest('hex'));
-        documents.push({type,size:bytes.length,contents:encrypt(bytes,key,req.user.id+':'+revision+':'+documents.length)});
+        documents.push({type,warning,size:bytes.length,contents:encrypt(bytes,key,req.user.id+':'+revision+':'+documents.length)});
       }
     } catch {
       return res.status(422).json({error:'Choose readable JPEG, PNG or non-interactive PDF files of up to 12 pages.'});

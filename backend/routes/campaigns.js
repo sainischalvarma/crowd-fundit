@@ -19,6 +19,7 @@ const {policy}=require('../src/operations');
 const imageData=/^data:image\/(jpeg|png|webp);base64,([a-zA-Z0-9+/]+={0,2})$/;
 function gallery(row){
   const record=row.toObject();
+  delete record.photoKeys;
   const link=(value,slot)=>value?.startsWith('data:image/')?
     '/api/campaigns/'+row.id+'/photo/'+slot:value;
   record.images=record.images?.map(link);
@@ -64,7 +65,7 @@ router.get('/:id/photo/:slot',async(req,res,next)=>{
       if(!match)return res.sendStatus(404);
       const bytes=Buffer.from(match[2],'base64');
       if(req.query.size==='card'&&published.status.$in.includes(row.status)){
-        const thumb=await require('sharp')(bytes).resize({width:640,withoutEnlargement:true}).webp({quality:78}).toBuffer();
+        const thumb=await require('../src/thumbnails').thumbnail(bytes,req.app.locals.demo?{}:undefined);
         return res.set('Cache-Control','public, max-age=60, s-maxage=120').type('image/webp').send(thumb);
       }
       res.set('Cache-Control','private, no-store').type('image/'+match[1]).send(bytes);
@@ -196,7 +197,7 @@ router.get('/', async (req, res) => {
     const result=await Campaign.aggregate([
       {$match:published},{$sort:{featured:-1,createdAt:-1,_id:-1}},
       ...(paged?[{$skip:(page-1)*36},{$limit:37}]:[]),
-      {$project:{titleKey:0,storyKey:0,reviews:0,revisions:0}},
+      {$project:{photoKeys:0,titleKey:0,storyKey:0,reviews:0,revisions:0}},
       {$set:{images:{$map:{input:{$ifNull:['$images',[]]},as:'src',in:compact('$$src')}},image:compact('$image')}}
     ]);
     const campaigns=result.map(row=>Campaign.hydrate(row));
@@ -229,11 +230,13 @@ router.post('/', authorize('creator'), policy, async (req, res) => {
     const video=req.body.video||'';
     if(typeof video!=='string'||(video&&!/^https:\/\/(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)[\w-]{11}$/.test(video)))return res.sendStatus(400);
     const photos=await normalizePhotos(images??(image?[image]:[]));
-    const campaign = new Campaign({ video,...textKeys({title,description}), status: 'pending', title: title.trim(), description, shortDescription, goal, goalAmount: goal,
+    const photoKeys=photos.map(src=>require('node:crypto').createHash('sha256').update(src).digest('hex'));
+    const campaign = new Campaign({ photoKeys,video,...textKeys({title,description}), status: 'pending', title: title.trim(), description, shortDescription, goal, goalAmount: goal,
       category, endDate, image:photos[0]?.startsWith('https:')?photos[0]:undefined, images:photos, tags, rewards, creator: req.user.id, creatorName: req.user.name });
     await campaign.save();
     await notify(req,req.user.id);
     const result=gallery(campaign);
+    delete result.photoKeys;
     delete result.titleKey;
     delete result.storyKey;
     res.status(201).json(result);

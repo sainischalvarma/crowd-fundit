@@ -12,7 +12,7 @@ import './journey.css';
 const kinds={update:'Progress update',milestone:'Milestone',expense:'Spending report',outcome:'Beneficiary story',edit:'Story revision',extension:'Deadline extension'};
 type Kind=keyof typeof kinds;
 type Entry={_id:string;kind:Kind;body:string;amount?:number;date?:string;previous?:string;note?:string;status?:string;createdAt:string;reviewedAt:string;hasPhoto?:boolean;proofType?:string};
-type PrivateData={history:Entry[];revisions?:{title:string;description:string;at:string}[];following:boolean;questions:{_id:string;createdAt:string;body:string;answer?:string}[]};
+type PrivateData={history:Entry[];revisions?:{title:string;description:string;at:string}[];following:boolean;questions:{_id:string;createdAt:string;body:string;answer?:string;blocked:boolean;closed:boolean;thread?:{_id:string;sender:string;text:string;at:string}[]}[]};
 type Review=Entry&{campaign:{title:string;status:string;currentAmount:number;reportedSpend?:number;endDate:string}|null};
 const root=API_BASE_URL+'/journal/';
 const date=(value:string)=>new Date(value).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
@@ -180,12 +180,12 @@ export default function CampaignJournal({campaign:c}:{campaign:Campaign}){
   useEffect(()=>{
     if(location.hash==='#journal')document.getElementById('journal')?.scrollIntoView();
   },[c.id]);
-  function question(e:FormEvent<HTMLFormElement>,id?:string){
+  function question(e:FormEvent<HTMLFormElement>,id?:string,thread=false){
     e.preventDefault();
     const form=e.currentTarget;
     const body=String(new FormData(form).get('body'));
     void run(async()=>{
-      await call('/journal/'+(id?'answer/'+id:'ask/'+c.id),{body});
+      await call('/journal/'+(thread?'thread/'+id:id?'answer/'+id:'ask/'+c.id),{body});
       form.reset();await mine.refetch();
     },id?'Reply sent.':'Question sent privately.');
   }
@@ -240,7 +240,14 @@ export default function CampaignJournal({campaign:c}:{campaign:Campaign}){
       {owner&&!info?.questions.length&&<p>No supporter questions yet.</p>}
       {info?.questions.map(q=><article key={q._id} className="journal-item">
         <small>{date(q.createdAt)}</small><div>{q.body}</div>
-        {q.answer?<blockquote>Creator · {q.answer}</blockquote>:owner?<form onSubmit={e=>question(e,q._id)}>
+        {q.answer&&<blockquote>Creator · {q.answer}</blockquote>}
+        {q.thread?.map(m=><div className="thread-line" key={m._id}><small>{m.sender} · {new Date(m.at).toLocaleString()}</small><p>{m.text}</p></div>)}
+        <button type="button" disabled={busy} onClick={()=>void run(async()=>{
+          await call('/journal/thread/'+q._id,{block:!q.blocked});await mine.refetch();
+        },q.blocked?'Messages unblocked.':'Messages from this account blocked.')}>{q.blocked?'Unblock messages':'Block messages'}</button>
+        {q.blocked||q.closed?<p>Messaging paused.</p>:q.answer?<form onSubmit={e=>question(e,q._id,true)}>
+          <label>Follow-up message<textarea name="body" required maxLength={1200}/></label><button disabled={busy}>Send privately</button>
+        </form>:owner?<form onSubmit={e=>question(e,q._id)}>
           <label>Private reply<textarea name="body" required maxLength={1200}/></label><button disabled={busy}>Reply privately</button>
         </form>:<p>Awaiting reply</p>}
       </article>)}

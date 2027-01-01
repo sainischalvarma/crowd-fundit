@@ -48,12 +48,13 @@ function evidenceRouter(demo,practiceKey) {
       const campaign=await Campaign.findOne({_id:req.params.id,creator:req.user.id,status:'pending'}).select('_id');
       if(!campaign) return res.sendStatus(404);
       const row={campaign:campaign._id,creator:req.user._id,revision:randomUUID(),
-        expiresAt:new Date(Date.now()+7*86400000),location:city+', '+region,checks:checkLocation(fields),fingerprints:[],files:[]};
+        expiresAt:new Date(Date.now()+7*86400000),location:city+', '+region,checks:{...checkLocation(fields),quality:[]},fingerprints:[],files:[]};
       row.details=encrypt(Buffer.from(JSON.stringify(privateFields)),key,context(row,'details'));
       for(const file of [photo,...docs]){
         if(file.size>maxSize) return res.sendStatus(413);
         let normalized;
         try { normalized=await normalize(file); } catch {return res.sendStatus(422);}
+        if(normalized.warning)row.checks.quality.push("File "+(row.files.length+1)+" · "+normalized.warning);
         row.fingerprints.push(evidenceKey(key,normalized.bytes));
         row.files.push({type:normalized.type,contents:encrypt(normalized.bytes,key,context(row,row.files.length))});
       }
